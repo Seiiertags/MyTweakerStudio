@@ -1,0 +1,40 @@
+# Build outputs
+dist/
+rust-core/target/
+desktop-host/bin/
+desktop-host/obj/
+tests/**/bin/
+tests/**/obj/
+tests/E2E/artifacts/
+installer/bin/
+installer/obj/
+installer/Output/
+
+# Compiled binaries & debug symbols
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.rlib
+*.rmeta
+*.zip
+
+# Legacy local archive
+archive/
+
+# User memory, keys & plugin runtime files
+*.mts
+*.dpapi
+*.mtkey
+*.mtp
+portable.flag
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+Thumbs.db
+.DS_Store

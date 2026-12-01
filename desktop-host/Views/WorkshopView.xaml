@@ -1,0 +1,704 @@
+<UserControl x:Class="WinTweakStudio.Views.WorkshopView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <ScrollViewer x:Name="WorkshopScroll" Padding="0,0,8,0" SizeChanged="OnWorkshopSizeChanged">
+        <StackPanel>
+            <!-- HEADER -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <TextBlock x:Name="WsTitleText" Text="Мастерская, Моды и Мини-приложения" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="WsSubText" Text="Безопасная загрузка мини-приложений, нативных C++/DLL-модов (Windhawk-стиль) и кастомных твиков."
+                               FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="SafeModeBtn" Style="{StaticResource GhostBtn}" Content="🛡 Safe Mode: Выкл" Click="OnToggleSafeMode" Margin="0,0,8,0"/>
+                    <Button x:Name="WsUploadTopBtn" Style="{StaticResource PrimaryBtn}" Content="📤 Загрузить файл / мод" Click="OnImportMod" Margin="0,0,8,0"/>
+                    <Button x:Name="WsCreateTopBtn" Style="{StaticResource GhostBtn}" Content="+ Создать" Click="OnOpenCreateTab"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- SAFE MODE ACTIVE WARNING (COLLAPSED BY DEFAULT) -->
+            <Border x:Name="SafeModeBanner" Visibility="Collapsed"
+                    Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14,10" Margin="0,0,0,12">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Style="{StaticResource GhostBtn}" Content="Отключить Safe Mode" Click="OnToggleSafeMode"/>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Активен безопасный режим (Safe Mode)" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource DangerBrush}"/>
+                        <TextBlock Text="Инъекция и хуки нативных C++/DLL модов приостановлены. При включении Safe Mode все активные DLL-моды выгружаются."
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- HONEST VPS / LOCAL MODE NOTICE -->
+            <Border Background="{DynamicResource WarningSoftBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14,10" Margin="0,0,0,14">
+                <DockPanel>
+                    <TextBlock Text="☁" FontSize="17" Foreground="{DynamicResource WarningBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource PanelBrush}" CornerRadius="6" Padding="9,4" VerticalAlignment="Center">
+                        <TextBlock Text="LOCAL WORKSHOP MODE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Локальная мастерская (без облачного VPS)" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                        <TextBlock Text="Онлайн-сервер ещё не подключён: учётные записи, кастомные твики, нативные C++/DLL моды и мини-приложения работают локально через memory.mts и пакеты .mtsmod."
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,2,12,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- PRIMARY NAVIGATION TABS -->
+            <WrapPanel Margin="0,0,0,16">
+                <Button x:Name="TabCatalogBtn" Style="{StaticResource GhostBtn}" Content="🧩 Каталог и Моды" Margin="0,0,8,6" Click="OnTabCatalog"/>
+                <Button x:Name="TabPluginsBtn" Style="{StaticResource GhostBtn}" Content="🔑 Плагины (.mtp)" Margin="0,0,8,6" Click="OnTabPlugins"/>
+                <Button x:Name="TabUploadBtn" Style="{StaticResource GhostBtn}" Content="📤 Загрузка и Проверка" Margin="0,0,8,6" Click="OnTabUpload"/>
+                <Button x:Name="TabMiniAppsBtn" Style="{StaticResource GhostBtn}" Content="🚀 Мини-приложения" Margin="0,0,8,6" Click="OnTabMiniApps"/>
+                <Button x:Name="TabCreateTweakBtn" Style="{StaticResource GhostBtn}" Content="✳ Создать твик" Margin="0,0,8,6" Click="OnTabCreateTweak"/>
+                <Button x:Name="TabCreateModBtn" Style="{StaticResource GhostBtn}" Content="⚙ Конструктор модов" Margin="0,0,8,6" Click="OnTabCreateMod"/>
+                <Button x:Name="TabAccountBtn" Style="{StaticResource GhostBtn}" Content="👤 Локальный аккаунт" Margin="0,0,0,6" Click="OnTabAccount"/>
+            </WrapPanel>
+
+            <!-- TAB 1B: SAFE UPLOAD & SECURITY WIZARD -->
+            <Border x:Name="UploadTab" Visibility="Collapsed"
+                    Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1"
+                    CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock x:Name="UploadTitleText" Text="Безопасная загрузка файла в Мастерскую" FontSize="17" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="UploadSubText" Text="Шаг 1: выберите файл (.exe, .ps1, .bat, .cmd, .py, .cpp, .dll, .mtsmod, .reg). Шаг 2: проверьте хеш/подпись и укажите название, версию и описание."
+                               FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <RadioButton x:Name="UploadKindMini" Content="Мини-приложение (.exe/.ps1/.bat/.py)" IsChecked="True" Margin="0,0,16,0" Foreground="{DynamicResource TextBrush}"/>
+                        <RadioButton x:Name="UploadKindMod" Content="Мод (.mtsmod/.cpp/.dll)" Margin="0,0,16,0" Foreground="{DynamicResource TextBrush}"/>
+                        <RadioButton x:Name="UploadKindTweak" Content="Твик реестра (.reg/.mtsmod)" Foreground="{DynamicResource TextBrush}"/>
+                    </StackPanel>
+
+                    <DockPanel Margin="0,0,0,14">
+                        <Button x:Name="UploadBrowseBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="📂 Выбрать файл..." Margin="10,0,0,0" Click="OnUploadPickFile"/>
+                        <TextBox x:Name="UploadFilePathBox" IsReadOnly="True" Height="36" Padding="10,6" VerticalContentAlignment="Center"
+                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                    </DockPanel>
+
+                    <!-- Step 2: Shown once file is selected -->
+                    <StackPanel x:Name="UploadMetadataSection" Visibility="Collapsed">
+                        <Border x:Name="UploadSecurityBox" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="UploadSecurityHeader" Text="Отчёт проверки файла" FontSize="12.5" FontWeight="Bold"/>
+                                    <Border x:Name="UploadSecurityBadgeBorder" DockPanel.Dock="Right" CornerRadius="5" Padding="8,2" HorizontalAlignment="Right">
+                                        <TextBlock x:Name="UploadSecurityBadgeText" Text="—" FontSize="10" FontWeight="Bold"/>
+                                    </Border>
+                                </DockPanel>
+                                <TextBlock x:Name="UploadSecurityDetailsText" Text="—" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="180"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock x:Name="UploadNameLbl" Text="Название *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="UploadNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock x:Name="UploadVersionLbl" Text="Версия *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="UploadVersionBox" Height="34" Padding="10,6" Text="1.0.0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock x:Name="UploadExtraLbl" Text="Аргументы / @include" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="UploadExtraBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock x:Name="UploadDescLbl" Text="Описание *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="UploadDescBox" Height="56" AcceptsReturn="True" TextWrapping="Wrap" Padding="10,6"
+                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,12"/>
+
+                        <DockPanel>
+                            <Button x:Name="UploadConfirmBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="✓ Сохранить в Мастерскую" Click="OnUploadConfirmSave"/>
+                            <CheckBox x:Name="UploadConsentCheck" Content="Я проверил файл, его хеш/подпись и даю явное согласие на добавление."
+                                      VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- TAB 1: CATALOG + WINDHAWK DETAIL WORKSPACE -->
+            <StackPanel x:Name="CatalogTab">
+                <!-- LIST VIEW -->
+                <StackPanel x:Name="CatalogListContainer">
+                    <DockPanel Margin="0,0,0,12">
+                        <StackPanel x:Name="ModFilterChips" Orientation="Horizontal" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource PanelBrush}"
+                                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource SmallCornerRadius}" Padding="10,0" Width="240" Height="34">
+                            <DockPanel>
+                                <TextBlock Text="⌕" FontSize="13" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBox x:Name="ModSearchBox" Background="Transparent" BorderThickness="0"
+                                         Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource AccentBrush}"
+                                         VerticalContentAlignment="Center" FontSize="12" TextChanged="OnModSearchChanged"/>
+                            </DockPanel>
+                        </Border>
+                    </DockPanel>
+
+                    <TextBlock Text="Моды Windows (Windhawk-стиль) и UI-моды MyTweakerStudio" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="ModsPanel" Margin="0,0,0,18"/>
+
+                    <TextBlock Text="Мои кастомные твики реестра" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="CustomTweaksPanel"/>
+                </StackPanel>
+
+                <!-- WINDHAWK-STYLE MOD DETAIL WORKSPACE -->
+                <Border x:Name="ModDetailPanel" Visibility="Collapsed"
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1"
+                        CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Left" Style="{StaticResource GhostBtn}" Content="← Назад к списку" Click="OnCloseModDetail" Margin="0,0,14,0"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="DetailCompileBtn" Style="{StaticResource GhostBtn}" Content="⚡ Скомпилировать DLL" Click="OnCompileSelectedMod" Margin="0,0,8,0"/>
+                                <Button x:Name="DetailToggleBtn" Style="{StaticResource PrimaryBtn}" Content="Включить мод" Click="OnToggleSelectedMod" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource GhostBtn}" Content="Экспорт .mtsmod" Click="OnExportSelectedMod"/>
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="DetailTitleText" Text="Название мода" FontSize="18" FontWeight="Bold" Margin="0,0,10,0"/>
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="8,2" VerticalAlignment="Center">
+                                        <TextBlock x:Name="DetailBadgeText" Text="NATIVE MOD" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="DetailMetaText" Text="v1.0.0 · Author" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Sub-tabs: Details | Settings | Source | Logs | Advanced -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <Button x:Name="SubTabDetailsBtn" Style="{StaticResource GhostBtn}" Content="📄 Details" Margin="0,0,6,0" Click="OnDetailSubTabDetails"/>
+                            <Button x:Name="SubTabSettingsBtn" Style="{StaticResource GhostBtn}" Content="🎛 Settings (YAML)" Margin="0,0,6,0" Click="OnDetailSubTabSettings"/>
+                            <Button x:Name="SubTabSourceBtn" Style="{StaticResource GhostBtn}" Content="💻 Source &amp; Build" Margin="0,0,6,0" Click="OnDetailSubTabSource"/>
+                            <Button x:Name="SubTabLogsBtn" Style="{StaticResource GhostBtn}" Content="📜 Logs (Wh_Log)" Margin="0,0,6,0" Click="OnDetailSubTabLogs"/>
+                            <Button x:Name="SubTabAdvancedBtn" Style="{StaticResource GhostBtn}" Content="🔧 Advanced" Click="OnDetailSubTabAdvanced"/>
+                        </StackPanel>
+
+                        <!-- Sub-tab 1: Details -->
+                        <StackPanel x:Name="DetailSubDetails">
+                            <TextBlock x:Name="DetailDescText" Text="" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="README и заметки разработчика" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="DetailReadmeText" Text="Нет подробного описания." FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14">
+                                <StackPanel>
+                                    <TextBlock Text="Целевые процессы (@include / @exclude) и статус DLL" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="DetailScopeText" Text="—" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="DetailErrorText" Text="" FontSize="11.5" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Sub-tab 2: Settings YAML -->
+                        <StackPanel x:Name="DetailSubSettings" Visibility="Collapsed">
+                            <TextBlock Text="Параметры мода (сгенерированы из WindhawkModSettings YAML)" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10"/>
+                            <StackPanel x:Name="DetailSettingsFieldsPanel" Margin="0,0,0,12"/>
+                            <Button x:Name="DetailSaveSettingsBtn" Style="{StaticResource PrimaryBtn}" HorizontalAlignment="Left" Content="Сохранить настройки в memory.mts" Click="OnSaveDetailSettings"/>
+                        </StackPanel>
+
+                        <!-- Sub-tab 3: Source & Compile -->
+                        <StackPanel x:Name="DetailSubSource" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Исходный код мода (C++ с wts_mod_sdk.h / WindhawkMod)" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource GhostBtn}" Content="Сохранить код" Margin="0,0,8,0" Click="OnSaveDetailSource"/>
+                                    <Button Style="{StaticResource PrimaryBtn}" Content="⚡ Скомпилировать и проверить DLL" Click="OnCompileSelectedMod"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBox x:Name="DetailSourceBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     Height="250" FontFamily="Consolas" FontSize="12" Padding="10"
+                                     Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,10"/>
+                            <TextBlock Text="Журнал компилятора / проверки PE:" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="DetailCompilerLogBox" IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     Height="90" FontFamily="Consolas" FontSize="11" Padding="8"
+                                     Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource MutedBrush}"
+                                     BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+
+                        <!-- Sub-tab 4: Logs -->
+                        <StackPanel x:Name="DetailSubLogs" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock x:Name="DetailActivePidsText" Text="Активные PID: нет" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource GhostBtn}" Content="↻ Обновить логи" Click="OnRefreshDetailLogs"/>
+                            </DockPanel>
+                            <TextBox x:Name="DetailLogsBox" IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                     Height="240" FontFamily="Consolas" FontSize="11.5" Padding="10"
+                                     Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                     BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+
+                        <!-- Sub-tab 5: Advanced -->
+                        <StackPanel x:Name="DetailSubAdvanced" Visibility="Collapsed">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                    <TextBlock Text="Include-маски процессов (по одной на строку)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="DetailIncludeBox" AcceptsReturn="True" Height="74" Padding="8" FontFamily="Consolas" FontSize="11.5"
+                                             Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Exclude-маски процессов (по одной на строку)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="DetailExcludeBox" AcceptsReturn="True" Height="74" Padding="8" FontFamily="Consolas" FontSize="11.5"
+                                             Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostBtn}" Content="Обзор DLL..." Margin="8,0,0,0" Click="OnBrowseDetailDll"/>
+                                <TextBox x:Name="DetailDllPathBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                         BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="Сохранить Advanced" Click="OnSaveDetailAdvanced"/>
+                                <CheckBox x:Name="DetailIgnoreFiltersCheck" Content="Игнорировать системный фильтр исключений (осторожно)"
+                                          VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                            </DockPanel>
+
+                            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                                    CornerRadius="{DynamicResource SmallCornerRadius}" Padding="12">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource GhostBtn}" Content="↻ Процессы" Margin="0,0,8,0" Click="OnRefreshProcessesCombo"/>
+                                        <Button Style="{StaticResource GhostBtn}" Content="Attach PID" Margin="0,0,8,0" Click="OnAttachTargetPid"/>
+                                        <Button Style="{StaticResource GhostBtn}" Content="Detach PID" Click="OnDetachTargetPid"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="DetailProcessCombo" Height="32" Margin="0,0,10,0"/>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- TAB 2: MINI-APPS MANAGER -->
+            <StackPanel x:Name="MiniAppsTab" Visibility="Collapsed">
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                        CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Добавить своё мини-приложение или скрипт" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <TextBlock Text="Поддерживаются .exe, .ps1, .bat, .cmd, .py. Потоки вывода (stdout/stderr) перехватываются в консоль ниже (без прав администратора)."
+                                   FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12"/>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="180"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Название" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="MaNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock Text="Категория" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="MaCategoryBox" Height="34" Padding="10,6" Text="Утилиты" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Описание" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="MaDescBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="220"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <TextBlock Text="Путь к .exe / .ps1 / .cmd / .bat" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="MaExePathBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Bottom" Style="{StaticResource GhostBtn}" Content="Обзор..." Margin="0,0,10,0" Click="OnBrowseMiniAppExe"/>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Аргументы запуска" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="MaArgsBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="+ Сохранить мини-приложение" Click="OnSaveMiniApp"/>
+                            <CheckBox x:Name="MaAdminCheck" Content="Запуск с правами администратора (ShellExecute)" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Зарегистрированные мини-приложения" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+                <WrapPanel x:Name="MiniAppsListPanel" Margin="0,0,0,16"/>
+
+                <Border x:Name="MiniAppConsolePanel" Visibility="Collapsed"
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1"
+                        CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="16">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock x:Name="MiniAppConsoleTitle" Text="Консоль мини-приложения" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource GhostBtn}" Content="↻ Обновить вывод" Margin="0,0,8,0" Click="OnRefreshMiniAppConsole"/>
+                                <Button Style="{StaticResource GhostBtn}" Content="✕" Click="OnCloseMiniAppConsole"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBox x:Name="MiniAppConsoleBox" IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                 Height="190" FontFamily="Consolas" FontSize="11.5" Padding="10"
+                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- TAB 3: CREATE CUSTOM TWEAK -->
+            <Border x:Name="CreateTweakTab" Visibility="Collapsed" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="Конструктор пользовательского твика" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Твик сохранится в вашем локальном профиле (memory.mts) и сразу появится в каталоге «Твики Windows» с откатом." FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,14"/>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="170"/>
+                            <ColumnDefinition Width="150"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="Название твика" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CtNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="Категория" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CtCategoryBox" Height="34" SelectedIndex="3">
+                                <ComboBoxItem Content="Appearance" Tag="Appearance"/>
+                                <ComboBoxItem Content="Taskbar" Tag="Taskbar"/>
+                                <ComboBoxItem Content="Explorer" Tag="Explorer"/>
+                                <ComboBoxItem Content="Performance" Tag="Performance"/>
+                                <ComboBoxItem Content="Memory" Tag="Memory"/>
+                                <ComboBoxItem Content="Privacy" Tag="Privacy"/>
+                                <ComboBoxItem Content="Network" Tag="Network"/>
+                                <ComboBoxItem Content="Services" Tag="Services"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Совместимость" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CtOsBox" Height="34" SelectedIndex="0">
+                                <ComboBoxItem Content="Win 10 + 11" Tag="All"/>
+                                <ComboBoxItem Content="Только Win 11" Tag="Win11"/>
+                                <ComboBoxItem Content="Только Win 10" Tag="Win10"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Описание" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="CtDescBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,12"/>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="180"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="Раздел" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CtHiveBox" Height="34" SelectedIndex="0">
+                                <ComboBoxItem Content="HKCU"/>
+                                <ComboBoxItem Content="HKLM"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="Путь в реестре (без HKCU\)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CtPathBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Имя параметра" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CtValueNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="Тип данных" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CtTypeBox" Height="34" SelectedIndex="0">
+                                <ComboBoxItem Content="DWORD"/>
+                                <ComboBoxItem Content="SZ"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="Значение при ВКЛ" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CtOnBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="1"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Значение при ВЫКЛ" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="CtOffBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Button Style="{StaticResource PrimaryBtn}" HorizontalAlignment="Right" Content="Загрузить твик в локальный каталог" Click="OnCreateCustomTweak"/>
+                </StackPanel>
+            </Border>
+
+            <!-- TAB 4: CREATE MOD -->
+            <Border x:Name="CreateModTab" Visibility="Collapsed" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="Конструктор модов (Windows Registry / Native C++ Hook / UI App)" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Создайте скрипт-мод Windows, скомпилируйте настоящий C++/DLL мод с поддержкой wts_mod_sdk.h (как Windhawk) или настройте скин для MyTweakerStudio."
+                               FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,14"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <RadioButton x:Name="ModTypeWin" Content="Мод Windows (Реестр + PowerShell)" IsChecked="True" Margin="0,0,16,0" Foreground="{DynamicResource TextBrush}" Checked="OnModKindChanged"/>
+                        <RadioButton x:Name="ModTypeNative" Content="Нативный C++ / DLL мод (Windhawk SDK)" Margin="0,0,16,0" Foreground="{DynamicResource TextBrush}" Checked="OnModKindChanged"/>
+                        <RadioButton x:Name="ModTypeApp" Content="Мод интерфейса MyTweakerStudio" Foreground="{DynamicResource TextBrush}" Checked="OnModKindChanged"/>
+                    </StackPanel>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="120"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="Название мода" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="ModNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Версия" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="ModVersionBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="1.0.0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Описание мода" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="ModDescBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,12"/>
+
+                    <!-- Windows Script/Registry Mod Fields -->
+                    <StackPanel x:Name="WinModFields">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="85"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ModHiveBox" Grid.Column="0" Height="32" SelectedIndex="0" Margin="0,0,8,0">
+                                <ComboBoxItem Content="HKCU"/>
+                                <ComboBoxItem Content="HKLM"/>
+                            </ComboBox>
+                            <TextBox x:Name="ModRegPathBox" Grid.Column="1" Height="32" Padding="8,5" Margin="0,0,8,0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"/>
+                            <TextBox x:Name="ModRegNameBox" Grid.Column="2" Height="32" Padding="8,5" Margin="0,0,8,0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="TaskbarAl"/>
+                            <TextBox x:Name="ModRegOnBox" Grid.Column="3" Height="32" Padding="8,5" Margin="0,0,8,0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="0"/>
+                            <TextBox x:Name="ModRegOffBox" Grid.Column="4" Height="32" Padding="8,5" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="1"/>
+                        </Grid>
+
+                        <TextBlock Text="PowerShell скрипт при включении (опционально):" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ModScriptOnBox" Height="64" AcceptsReturn="True" Padding="8" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,10"/>
+
+                        <TextBlock Text="PowerShell скрипт при отключении (опционально):" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ModScriptOffBox" Height="64" AcceptsReturn="True" Padding="8" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,10"/>
+
+                        <CheckBox x:Name="ModRestartExplorerCheck" Content="Предлагать перезапуск Explorer после активации" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,12"/>
+                    </StackPanel>
+
+                    <!-- Native C++ / DLL Mod Fields -->
+                    <StackPanel x:Name="NativeModFields" Visibility="Collapsed">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Целевой процесс (@include, через запятую)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="NativeIncludeBox" Height="34" Padding="10,6" Text="notepad.exe" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Путь к готовой x64 .dll (или оставьте пустым для сборки C++)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostBtn}" Content="Обзор DLL" Margin="8,0,0,0" Click="OnBrowseCreateDll"/>
+                                    <TextBox x:Name="NativeDllBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="C++ код мода (Windhawk-совместимый + wts_mod_sdk.h):" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                            <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource GhostBtn}" Padding="9,4" FontSize="11" Content="Вставить шаблон" Click="OnInsertCppTemplate"/>
+                        </DockPanel>
+                        <TextBox x:Name="NativeSourceBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Height="175" FontFamily="Consolas" FontSize="11.5" Padding="10"
+                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,12"/>
+                    </StackPanel>
+
+                    <!-- App Mod Fields -->
+                    <StackPanel x:Name="AppModFields" Visibility="Collapsed">
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="Акцентный HEX" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="AppModAccentBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="#00F5D4"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock Text="Скругление (px)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="AppModRadiusBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="16"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Кастомный заголовок на Главной" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="AppModTitleBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="Мой мод MyTweakerStudio"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Текст бейджа в шапке (HUD):" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="AppModBadgeBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="⚡ ПОДКЛЮЧЁН ПОЛЬЗОВАТЕЛЬСКИЙ МОД" Margin="0,0,0,12"/>
+                    </StackPanel>
+
+                    <Button Style="{StaticResource PrimaryBtn}" HorizontalAlignment="Right" Content="Опубликовать (и скомпилировать для C++)" Click="OnCreateMod"/>
+                </StackPanel>
+            </Border>
+
+            <!-- TAB 5: LOCAL ACCOUNTS -->
+            <Border x:Name="AccountTab" Visibility="Collapsed" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="Локальные учётные записи" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                    <TextBlock Text="Пока сервер VPS не подключён, ваши никнейм, био и авторство твиков/модов сохраняются локально в файле памяти memory.mts." FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,16"/>
+
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="180"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="Никнейм" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AccNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="Пароль / PIN (локально)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <PasswordBox x:Name="AccPassBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                            <TextBlock Text="О себе / подпись автора" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AccBioBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                        <Button Grid.Column="3" VerticalAlignment="Bottom" Style="{StaticResource PrimaryBtn}" Content="Создать / Войти" Click="OnCreateOrLoginAccount"/>
+                    </Grid>
+
+                    <TextBlock Text="Созданные локальные профили" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="AccountsListPanel"/>
+                </StackPanel>
+            </Border>
+
+            <!-- TAB 6: SIGNED PLUGINS (.mtp) & AUTHOR KEYS -->
+            <Border x:Name="PluginsTab" Visibility="Collapsed" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,12">
+                        <Button x:Name="PluginsOpenFileBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="📦 Открыть и установить .mtp..." Click="OnOpenMtpFileClick"/>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock x:Name="PluginsTabTitleText" Text="Подписанные плагины и обновления (.mtp)" FontSize="17" FontWeight="Bold"/>
+                            <TextBlock x:Name="PluginsTabSubText" Text="Выпускайте исправления и расширения, подписанные приватным ключом с вашего ПК. Программа проверяет подпись встроенным публичным ключом."
+                                       FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Windows .mtp Association & Key Status -->
+                    <Border x:Name="PluginKeyStatusBorder" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                            CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock x:Name="PluginKeyHeadlineText" FontSize="13" FontWeight="Bold" Text="Статус ключей ECDSA P-256"/>
+                                    <TextBlock x:Name="PluginKeyDetailText" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock x:Name="PluginAssocStatusText" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button x:Name="PluginBindAssocBtn" Style="{StaticResource GhostBtn}" Content="🔗 Привязать .mtp к Windows" Padding="10,6" Margin="0,0,0,6" Click="OnRegisterMtpAssocClick"/>
+                                    <WrapPanel HorizontalAlignment="Right">
+                                        <Button x:Name="PluginExportKeyBtn" Visibility="Collapsed" Style="{StaticResource GhostBtn}" Content="📤 Экспорт .mtkey" Padding="9,5" FontSize="11" Margin="0,0,6,0" Click="OnExportAuthorKeyClick"/>
+                                        <Button x:Name="PluginImportKeyBtn" Visibility="Collapsed" Style="{StaticResource GhostBtn}" Content="📥 Импорт .mtkey" Padding="9,5" FontSize="11" Margin="0,0,6,0" Click="OnImportAuthorKeyClick"/>
+                                        <Button x:Name="PluginGenKeyBtn" Visibility="Collapsed" Style="{StaticResource GhostBtn}" Content="⚙ Создать ключ" Padding="9,5" FontSize="11" Click="OnGenerateDevKeyClick"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Author Release Builder (Visible ONLY on the official author's PC with matching DPAPI key) -->
+                    <StackPanel x:Name="PluginAuthorStudioPanel" Visibility="Collapsed">
+                        <TextBlock x:Name="PluginBuilderHeadingText" Text="Сборка и цифровая подпись пакета .mtp" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="180"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock x:Name="PluginNameLabel" Text="Название плагина / обновления *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="PluginOutNameBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="Hotfix Pack"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock x:Name="PluginVerLabel" Text="Версия *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="PluginOutVersionBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="1.0.1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock x:Name="PluginAuthorLabel" Text="Автор *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox x:Name="PluginOutAuthorBox" Height="34" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Text="Seiiertags"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock x:Name="PluginDescLabel" Text="Описание плагина *" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="PluginOutDescBox" Height="36" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,10" Text="Исправление багов и набор обновлений без пересборки программы."/>
+
+                        <TextBlock x:Name="PluginChangelogLabel" Text="Список изменений (Changelog)" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="PluginOutChangelogBox" Height="56" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="10,6" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,0,12" Text="• Безопасный пакет исправлений"/>
+
+                        <TextBlock x:Name="PluginIncludeLabel" Text="Какие элементы из вашей memory.mts упаковать в плагин:" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <WrapPanel Margin="0,0,0,12">
+                            <CheckBox x:Name="PluginIncTweaksCheck" Content="Кастомные твики" IsChecked="True" Margin="0,0,16,6" Foreground="{DynamicResource TextBrush}"/>
+                            <CheckBox x:Name="PluginIncModsCheck" Content="Пользовательские моды" IsChecked="True" Margin="0,0,16,6" Foreground="{DynamicResource TextBrush}"/>
+                            <CheckBox x:Name="PluginIncProfilesCheck" Content="Профили автоматизации" IsChecked="True" Margin="0,0,16,6" Foreground="{DynamicResource TextBrush}"/>
+                            <CheckBox x:Name="PluginIncMiniAppsCheck" Content="Мини-приложения" IsChecked="False" Margin="0,0,16,6" Foreground="{DynamicResource TextBrush}"/>
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <Button x:Name="PluginBuildSignBtn" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Content="✍ Подписать и сохранить .mtp" Click="OnBuildSignedMtpClick"/>
+                            <TextBlock x:Name="PluginSignHintText" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,12,0"
+                                       Text="Приватный ключ расшифровывается в памяти через Windows DPAPI только на вашем ПК."/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

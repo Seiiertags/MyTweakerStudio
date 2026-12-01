@@ -1,0 +1,282 @@
+<Window x:Class="WinTweakStudio.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="MyTweakerStudio 1.3.0"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="1360" Height="860"
+        MinWidth="1060" MinHeight="690"
+        WindowStyle="None"
+        WindowStartupLocation="CenterScreen"
+        Background="Transparent"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="52"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="12"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Border x:Name="RootFrame"
+            Background="{DynamicResource BgBrush}"
+            BorderBrush="{DynamicResource GlassBorderBrush}"
+            BorderThickness="1">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- SIDEBAR -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SideBrush}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
+                    BorderThickness="0,0,1,0"
+                    Padding="16,18,16,16">
+                <DockPanel>
+                    <!-- Brand -->
+                    <StackPanel DockPanel.Dock="Top" Margin="4,4,4,20" Orientation="Horizontal">
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" Margin="0,0,11,0">
+                            <Image Source="pack://application:,,,/Assets/app.ico" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="MyTweaker" FontSize="16.5" FontWeight="ExtraBold"/>
+                                <TextBlock Text="Studio" FontSize="16.5" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}"/>
+                            </StackPanel>
+                            <TextBlock Text="1.3.0  ·  C# + RUST" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock x:Name="WorkspaceHeaderText" DockPanel.Dock="Top" Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,8"/>
+
+                    <!-- Nav items + Animated Active Pill -->
+                    <Grid DockPanel.Dock="Top">
+                        <Border x:Name="NavIndicator"
+                                Width="3.5" Height="22"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Margin="2,11,0,0"
+                                CornerRadius="2"
+                                Background="{DynamicResource AccentBrush}">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="NavIndicatorTransform" Y="0"/>
+                            </Border.RenderTransform>
+                        </Border>
+
+                        <StackPanel x:Name="NavPanel" Margin="6,0,0,0">
+                            <Button x:Name="NavHome" AutomationProperties.AutomationId="NavHome" Style="{StaticResource NavBtn}" Tag="home" Click="OnNavClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="◫" Width="24" FontSize="15"/>
+                                    <TextBlock x:Name="NavHomeLabel" Text="Обзор"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="NavTweaks" AutomationProperties.AutomationId="NavTweaks" Style="{StaticResource NavBtn}" Tag="tweaks" Click="OnNavClick">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="✳" Width="24" FontSize="15" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="NavTweaksLabel" Grid.Column="1" Text="Твики Windows" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="2" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TweaksBadge" Text="0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="NavWorkshop" AutomationProperties.AutomationId="NavWorkshop" Style="{StaticResource NavBtn}" Tag="workshop" Click="OnNavClick">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="🧩" Width="24" FontSize="14" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="NavWorkshopLabel" Grid.Column="1" Text="Мастерская" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="2" Background="{DynamicResource WarningSoftBrush}" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="WorkshopBadge" Text="LOCAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="NavAutomation" AutomationProperties.AutomationId="NavAutomation" Style="{StaticResource NavBtn}" Tag="automation" Click="OnNavClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⚡" Width="24" FontSize="14"/>
+                                    <TextBlock x:Name="NavAutomationLabel" Text="Автоматизация"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="NavMemory" AutomationProperties.AutomationId="NavMemory" Style="{StaticResource NavBtn}" Tag="memory" Click="OnNavClick">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="🧠" Width="24" FontSize="14" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="NavMemoryLabel" Grid.Column="1" Text="Файл памяти и RAM" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="2" Background="{DynamicResource SuccessSoftBrush}" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="MemoryBadge" Text="0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="NavSystemInfo" AutomationProperties.AutomationId="NavSystemInfo" Style="{StaticResource NavBtn}" Tag="sysinfo" Click="OnNavClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="🖥" Width="24" FontSize="14"/>
+                                    <TextBlock x:Name="NavSystemInfoLabel" Text="О системе"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="NavCustom" AutomationProperties.AutomationId="NavCustom" Style="{StaticResource NavBtn}" Tag="custom" Click="OnNavClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="🎨" Width="24" FontSize="14"/>
+                                    <TextBlock x:Name="NavCustomLabel" Text="Кастомизация"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Bottom status cards -->
+                    <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
+                        <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="11,9" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="✓" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <StackPanel>
+                                    <TextBlock x:Name="SidebarMemTitle" Text="Файл памяти активен" FontSize="11" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="SidebarMemInfo" Text="Снимков: 0" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="10,9" Cursor="Hand" MouseLeftButtonUp="OnAccountCardClick">
+                            <DockPanel>
+                                <Border x:Name="AccountAvatarDot" Width="28" Height="28" CornerRadius="7" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,9,0">
+                                    <TextBlock x:Name="AccountGlyph" Text="👤" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="AccountNameText" Text="Гость (локально)" FontSize="11" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="SidebarOsText" Text="Администратор" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- MAIN CONTENT AREA -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="52"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- TOPBAR -->
+                <Border Grid.Row="0"
+                        BorderBrush="{DynamicResource GlassBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="24,0,10,0">
+                    <DockPanel LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="MyTweakerStudio" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                            <TextBlock Text="  /  " FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                            <TextBlock x:Name="BreadcrumbText" Text="Обзор" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button x:Name="RestartExplorerBtn"
+                                    Style="{StaticResource GhostBtn}"
+                                    Visibility="Collapsed"
+                                    Click="OnRestartExplorerClick"
+                                    Margin="0,0,8,0"
+                                    Padding="10,5"
+                                    FontSize="11">
+                                <TextBlock x:Name="RestartExplorerLabel" Text="⟳ Перезапустить Explorer" Foreground="{DynamicResource WarningBrush}"/>
+                            </Button>
+
+                            <Button x:Name="LangBtn"
+                                    AutomationProperties.AutomationId="LangBtn"
+                                    Style="{StaticResource GhostBtn}"
+                                    Content="RU"
+                                    Padding="9,4"
+                                    FontSize="10.5"
+                                    FontWeight="Bold"
+                                    Margin="0,0,8,0"
+                                    Click="OnToggleLanguageClick"
+                                    ToolTip="Русский / English"/>
+
+                            <Button x:Name="HelpBtn"
+                                    AutomationProperties.AutomationId="HelpBtn"
+                                    Style="{StaticResource GhostBtn}"
+                                    Content="? Справка"
+                                    Padding="9,4"
+                                    FontSize="10.5"
+                                    Margin="0,0,8,0"
+                                    Click="OnHelpSafetyClick"/>
+
+                            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="10,5" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="6" Height="6" Fill="{DynamicResource SuccessBrush}" Margin="0,0,7,0"/>
+                                    <TextBlock x:Name="TopOsChip" Text="WINDOWS" FontSize="10.5" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="10,5" Margin="0,0,10,0">
+                                <TextBlock x:Name="TopRamChip" Text="RAM: —" FontSize="10.5" Foreground="{DynamicResource MutedBrush}"/>
+                            </Border>
+
+                            <Button x:Name="MinBtn"
+                                    AutomationProperties.AutomationId="MinBtn"
+                                    AutomationProperties.Name="Свернуть"
+                                    Style="{StaticResource CaptionBtn}"
+                                    Content="—"
+                                    Click="OnMinClick"/>
+                            <Button x:Name="MaxBtn"
+                                    AutomationProperties.AutomationId="MaxBtn"
+                                    AutomationProperties.Name="Развернуть"
+                                    Style="{StaticResource CaptionBtn}"
+                                    Content="□"
+                                    Click="OnMaxClick"/>
+                            <Button x:Name="CloseBtn"
+                                    AutomationProperties.AutomationId="CloseBtn"
+                                    AutomationProperties.Name="Закрыть"
+                                    Style="{StaticResource CaptionBtn}"
+                                    Content="✕"
+                                    Click="OnCloseClick"
+                                    Foreground="{DynamicResource DangerBrush}"
+                                    FontWeight="Bold"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- VIEW HOST -->
+                <Grid Grid.Row="1">
+                    <ContentControl x:Name="ViewHost" Margin="26,20,26,20"/>
+
+                    <!-- FLOATING TOAST -->
+                    <Border x:Name="ToastBorder"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,26,22"
+                            Padding="16,11"
+                            CornerRadius="{DynamicResource SmallCornerRadius}"
+                            Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource SuccessBrush}"
+                            BorderThickness="1"
+                            Opacity="0"
+                            IsHitTestVisible="False"
+                            MaxWidth="460">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="ToastTransform" Y="18"/>
+                        </Border.RenderTransform>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ToastIcon" Text="✓" FontWeight="Bold" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ToastText" Text="" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

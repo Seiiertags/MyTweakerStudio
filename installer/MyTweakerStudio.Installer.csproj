@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MyTweakerStudio-Setup-1.3.0</AssemblyName>
+    <RootNamespace>MyTweakerStudio.Installer</RootNamespace>
+    <ApplicationManifest>installer.manifest</ApplicationManifest>
+    <ApplicationIcon>..\desktop-host\Assets\app.ico</ApplicationIcon>
+    <Version>1.3.0</Version>
+    <InformationalVersion>1.3.0</InformationalVersion>
+    <Product>MyTweakerStudio Setup</Product>
+    <Copyright>© 2026 MyTweakerStudio</Copyright>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\desktop-host\Assets\app.ico" />
+    <EmbeddedResource Include="..\dist\MyTweakerStudio.exe"
+                      Condition="Exists('..\dist\MyTweakerStudio.exe')"
+                      LogicalName="MyTweakerStudio.exe" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,70 @@
+<Window x:Class="MyTweakerStudio.Installer.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Установка MyTweakerStudio 1.3.0"
+        Icon="pack://application:,,,/app.ico"
+        Width="600" Height="450"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B0E15"
+        Foreground="#F2F4FA">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="42" GlassFrameThickness="0" CornerRadius="12" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Border BorderBrush="#2A3447" BorderThickness="1" CornerRadius="12" Background="#0D111A" Padding="24">
+        <DockPanel>
+            <!-- Top header -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+                <Button DockPanel.Dock="Right" Content="✕" Width="30" Height="30" Background="Transparent" BorderThickness="0" Foreground="#8F9BB0" FontWeight="Bold" Cursor="Hand" Click="OnClose" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="pack://application:,,,/app.ico" Width="38" Height="38" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="MyTweakerStudio" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock Text="Версия 1.3.0  ·  © 2026 MyTweakerStudio" FontSize="11" Foreground="#A58BFF" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Action buttons -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <TextBlock x:Name="StatusText" Text="Готово к установке" FontSize="11.5" Foreground="#8F9BB0" VerticalAlignment="Center"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="CancelBtn" Content="Отмена" Padding="16,9" Margin="0,0,10,0" Background="#161D2B" Foreground="#F2F4FA" BorderBrush="#2C364A" BorderThickness="1" Cursor="Hand" Click="OnClose"/>
+                    <Button x:Name="InstallBtn" Content="Установить" Padding="22,9" Background="#A58BFF" Foreground="White" FontWeight="Bold" BorderThickness="0" Cursor="Hand" Click="OnInstall"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Main body -->
+            <StackPanel>
+                <Border Background="#131926" BorderBrush="#262F40" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Папка установки" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PathBox" Grid.Column="0" Height="34" Padding="10,6" Background="#0A0E16" Foreground="#F2F4FA" BorderBrush="#2E384D" BorderThickness="1" Margin="0,0,8,0"/>
+                            <Button Grid.Column="1" Content="Обзор..." Padding="14,6" Background="#1A2233" Foreground="#F2F4FA" BorderBrush="#2E384D" BorderThickness="1" Cursor="Hand" Click="OnBrowse"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#131926" BorderBrush="#262F40" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="Параметры установки" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <CheckBox x:Name="DesktopCheck" Content="Создать ярлык на Рабочем столе" IsChecked="True" Foreground="#E6EAF4" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="StartMenuCheck" Content="Добавить ярлык в меню «Пуск»" IsChecked="True" Foreground="#E6EAF4" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="LaunchCheck" Content="Запустить MyTweakerStudio после установки" IsChecked="True" Foreground="#E6EAF4"/>
+                    </StackPanel>
+                </Border>
+
+                <ProgressBar x:Name="InstallBar" Height="8" Minimum="0" Maximum="100" Value="0" Background="#161D2B" Foreground="#A58BFF" BorderThickness="0"/>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

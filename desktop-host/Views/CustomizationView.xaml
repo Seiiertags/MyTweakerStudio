@@ -1,0 +1,113 @@
+<UserControl x:Class="WinTweakStudio.Views.CustomizationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <ScrollViewer Padding="0,0,8,0">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,18">
+                <StackPanel>
+                    <TextBlock x:Name="TitleText" Text="Кастомизация MyTweakerStudio" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock x:Name="SubTitleText" Text="Настраивайте палитру, эффекты окна, анимации и геометрию интерфейса в реальном времени." FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Button x:Name="ResetBtn" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Style="{StaticResource GhostBtn}" Content="Сбросить стиль по умолчанию" Click="OnResetStyle"/>
+            </DockPanel>
+
+            <!-- ACTIVE APP MOD THEME OVERRIDE NOTICE -->
+            <Border x:Name="ModOverrideBanner"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource WarningSoftBrush}"
+                    BorderBrush="{DynamicResource WarningBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource SmallCornerRadius}"
+                    Padding="14,11"
+                    Margin="0,0,0,16">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Style="{StaticResource GhostBtn}" Content="Отключить мод темы" Click="OnDisableOverridingMods"/>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="Активен UI-мод из Мастерской" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource WarningBrush}"/>
+                        <TextBlock x:Name="ModOverrideText" Text="Один из включённых app_mod переопределяет тему или акцент." FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- THEMES -->
+            <TextBlock x:Name="ThemesHdr" Text="Тема оформления" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="ThemesPanel" Margin="0,0,0,18"/>
+
+            <!-- ACCENT COLOR -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock x:Name="AccentHdr" Text="Акцентный цвет (Live Preview)" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+                    <DockPanel>
+                        <WrapPanel x:Name="AccentsPanel" VerticalAlignment="Center"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock x:Name="HexLbl" Text="Свой HEX:" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
+                            <TextBox x:Name="HexInput" Width="96" Height="32" Padding="8,2" VerticalContentAlignment="Center" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                            <Button x:Name="HexApplyBtn" Style="{StaticResource PrimaryBtn}" Content="Применить" Padding="12,6" Click="OnApplyCustomHex"/>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- GEOMETRY, BACKDROP & ANIMATIONS -->
+            <UniformGrid Columns="2" Margin="0,0,0,16">
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock x:Name="WindowMatHdr" Text="Материал окна и прозрачность" FontSize="14" FontWeight="Bold" Margin="0,0,0,12"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <RadioButton x:Name="BgMica" Content="Mica (Win 11)" GroupName="Backdrop" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="BgAcrylic" Content="Acrylic" GroupName="Backdrop" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="BgSolid" Content="Сплошной" GroupName="Backdrop" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                        </StackPanel>
+
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock x:Name="OpacityTitleLbl" Text="Прозрачность карточек" FontSize="12"/>
+                            <TextBlock x:Name="OpacityLbl" DockPanel.Dock="Right" HorizontalAlignment="Right" Text="92%" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                        </DockPanel>
+                        <Slider x:Name="OpacitySlider" Minimum="65" Maximum="100" Value="92" ValueChanged="OnSliderChanged" Margin="0,0,0,12"/>
+
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock x:Name="RadiusTitleLbl" Text="Скругление углов" FontSize="12"/>
+                            <TextBlock x:Name="RadiusLbl" DockPanel.Dock="Right" HorizontalAlignment="Right" Text="12 px" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                        </DockPanel>
+                        <Slider x:Name="RadiusSlider" Minimum="0" Maximum="20" Value="12" ValueChanged="OnSliderChanged"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16">
+                    <StackPanel>
+                        <TextBlock x:Name="RightPanelHdr" Text="Язык, анимации и файл памяти" FontSize="14" FontWeight="Bold" Margin="0,0,0,12"/>
+
+                        <TextBlock x:Name="LangLbl" Text="Язык интерфейса" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <RadioButton x:Name="LangAuto" Content="Авто (система)" GroupName="Lang" Margin="0,0,12,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="LangRu" Content="Русский" GroupName="Lang" Margin="0,0,12,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="LangEn" Content="English" GroupName="Lang" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                        </StackPanel>
+
+                        <TextBlock x:Name="AnimSpeedLbl" Text="Скорость анимаций" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <RadioButton x:Name="AnimSmooth" Content="Плавные" GroupName="Anim" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="AnimFast" Content="Быстрые" GroupName="Anim" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="AnimOff" Content="Отключены" GroupName="Anim" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                        </StackPanel>
+
+                        <TextBlock x:Name="LayoutLbl" Text="Компоновка карточек" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <RadioButton x:Name="LayoutGrid" Content="Сетка (2 колонки)" GroupName="Layout" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                            <RadioButton x:Name="LayoutList" Content="Список" GroupName="Layout" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <CheckBox x:Name="CompactCheck" Content="Компактные карточки" Margin="0,0,18,0" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged" Unchecked="OnOptionChanged"/>
+                            <CheckBox x:Name="PortableCheck" Content="Portable memory.mts (рядом с EXE)" Foreground="{DynamicResource TextBrush}" Checked="OnOptionChanged" Unchecked="OnOptionChanged"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

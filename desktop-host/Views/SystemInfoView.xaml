@@ -1,0 +1,84 @@
+<UserControl x:Class="WinTweakStudio.Views.SystemInfoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <ScrollViewer Padding="0,0,8,0">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,18">
+                <StackPanel>
+                    <TextBlock x:Name="SysTitleText" Text="О системе, диагностика и база знаний" FontSize="24" FontWeight="Bold"/>
+                    <TextBlock x:Name="SysSubText" Text="Сведения об ОС, оборудовании ПК, совместимости, правах UAC и средствах восстановления." FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CopyReportBtn" Style="{StaticResource GhostBtn}" Content="📋 Скопировать отчёт" Click="OnCopyReport" Margin="0,0,8,0"/>
+                    <Button x:Name="RefreshBtn" Style="{StaticResource PrimaryBtn}" Content="↻ Обновить" Click="OnRefresh"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- TOP SUMMARY CARDS -->
+            <UniformGrid Columns="2" Margin="0,0,0,14">
+                <!-- OS & Host -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="Операционная система" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                        <StackPanel x:Name="OsRowsPanel"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- App & Diagnostics -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16">
+                    <StackPanel>
+                        <TextBlock Text="MyTweakerStudio и диагностика" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,0,10"/>
+                        <StackPanel x:Name="DiagRowsPanel"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- CPU & RAM -->
+            <UniformGrid Columns="2" Margin="0,0,0,14">
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="Процессор (CPU)" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                        <StackPanel x:Name="CpuRowsPanel"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Оперативная память (RAM)" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="RamPctLbl" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                        </DockPanel>
+                        <ProgressBar x:Name="SysRamBar" Height="8" Minimum="0" Maximum="100" Value="0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource AccentBrush}" BorderThickness="0" Margin="0,0,0,10"/>
+                        <StackPanel x:Name="RamRowsPanel"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- GPUS -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Графические адаптеры (GPU)" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="GpusPanel"/>
+                </StackPanel>
+            </Border>
+
+            <!-- DISKS -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Логические диски и накопители" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                    <WrapPanel x:Name="DisksPanel"/>
+                </StackPanel>
+            </Border>
+
+            <!-- COMPATIBILITY DIAGNOSTICS & KNOWLEDGE BASE -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock x:Name="KbHeaderText" Text="Диагностика совместимости и база знаний (решения ошибок)" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,0,10"/>
+                    <StackPanel x:Name="CompatKbPanel"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
