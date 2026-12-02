@@ -1,65 +1,68 @@
-# MyTweakerStudio `1.3.0`
+# MyTweakerStudio `1.3.2`
 
 [![Release](https://img.shields.io/github/v/release/Seiiertags/MyTweakerStudio?style=flat-square&color=A58BFF)](https://github.com/Seiiertags/MyTweakerStudio/releases)
 [![Telegram](https://img.shields.io/badge/Telegram-@MyTweaker-26A5E4?style=flat-square&logo=telegram)](https://t.me/MyTweaker)
 [![License](https://img.shields.io/badge/License-MIT-5CDAA9?style=flat-square)](LICENSE)
 
-**MyTweakerStudio** is a native Windows 10 & Windows 11 system customization, optimization, and plugin platform built with **C# (.NET 8 WPF)** and **Rust (`mytweaker_core`)**.
+**MyTweakerStudio** is a native Windows 10 & Windows 11 system customization, optimization, and signed plugin platform built with **C# (.NET 8 WPF)** and **Rust (`mytweaker_core`)**.
 
-Official Telegram channel (updates, releases, signed `.mtp` plugins & themes): **https://t.me/MyTweaker**
+Official Telegram channel (updates, themes & signed `.mtp` plugins): **https://t.me/MyTweaker**
+
+---
+
+## Important Upgrade Notice (`1.3.2` vs `1.3.0`)
+
+Previous `1.3.0` builds contained UI and plugin validation bugs & security gaps that are **fixed in `1.3.2`**:
+- **Strict `.mtp` Version Gating & Path Traversal Defense:** Enforces `min_app_version` compatibility checks and blocks unsafe/traversal plugin IDs or relative DLL paths before installation.
+- **Anti-Impersonation & Opaque Install Modal:** Prevents forged/third-party plugins from displaying verified official author badges, fixes modal transparency bleed-through, and resolves close/cancel button contrast.
+- **Background Windows Logon Autostart & System Tray (`--autostart`):** Runs enabled shell/notification mods silently at Windows logon via Task Scheduler (`HIGHEST` privileges, zero UAC prompt) and automatically re-attaches when `ShellHost.exe` / `ShellExperienceHost.exe` starts or restarts.
+- **Windows 11 Notification Center Styler Engine (`1.3.2+`):** Built-in x64 XAML Diagnostics + DWM Acrylic Styler module with 1-click presets (*Liquid Glass*, *Translucent Shell*, *Frosty Glass*, *Matter Dark*, *Midnight Rose*, *Amber Glow*) unlocked via the separate **`Seiiertags_NotificationStyler_1.3.2.mtp`** plugin.
 
 ---
 
 ## Features
 
-- **115+ System Tweaks & `Services` Category:** Curated registry, UI, gaming, privacy, network, power, and service optimizations for Windows 10 & Windows 11, clearly marked by risk level.
-- **Full Snapshot & Rollback (`memory.mts`):** Captures original Windows registry/service baselines before applying changes so every tweak can be reverted individually or rolled back completely in 1 click. Supports Portable Mode.
-- **Signed Plugin System (`.mtp`):** Install official themes, custom tweaks, profiles, and bugfix updates via `.mtp` packages verified with an embedded **ECDSA P-256 + SHA-256** public key (author signing keys stay strictly off-repo; tampered or forged packages are blocked). Double-clicking `.mtp` launches the verification & installation prompt directly.
-- **Workshop, Mods & Mini-Apps:** Supports Windows registry/script mods, Windhawk-compatible native C++/DLL mods (`wts_mod_sdk.h`), live UI/theme mods, and sandboxed Mini-App management with Safe Mode protection.
-- **Automation & RAM Optimizer:** 1-click optimization presets, custom `.mtsprofile` export/import, live RAM sparkline monitor, and working-set trimming.
-- **Safety & Recovery:** Safe Mode startup detection (`SM_CLEANBOOT`) + crash recovery helper, EULA/risk consent prompts, and bilingual **English / Russian** UI (`auto` / `en` / `ru`).
+- **115+ System Tweaks & `Services` Category** with risk indicators and full baseline rollback in `memory.mts`.
+- **Signed Plugin System (`.mtp`):** Verified with embedded **ECDSA P-256 + SHA-256** public key (`min_app_version` enforced). Double-clicking `.mtp` opens the installation verification window directly.
+- **Automated Notification Center Styler:** 6 glass/acrylic presets with opacity & corner radius controls and automatic startup watcher.
+- **Workshop, Native C++/DLL Mods & Mini-Apps:** Windhawk-style SDK (`wts_mod_sdk.h`), live UI theme overrides, and Safe Mode protection.
+- **Bilingual UI:** English & Russian (`auto` / `en` / `ru`).
 
 ---
 
-## Download
+## Download (`v1.3.2`)
 
-Get the latest installer or portable build from **[GitHub Releases](https://github.com/Seiiertags/MyTweakerStudio/releases)**:
+Get the latest installer, portable ZIP, and signed plugin from **[GitHub Releases](https://github.com/Seiiertags/MyTweakerStudio/releases)**:
 
-- **`MyTweakerStudio-Setup-1.3.0.exe`** — Windows x64 installer (with `.mtp` file association)
-- **`MyTweakerStudio-1.3.0-portable-x64.zip`** — Standalone portable build (`MyTweakerStudio.exe` + `portable.flag`)
-- **`SHA256SUMS.txt`** — Release checksums
+- **`MyTweakerStudio-Setup-1.3.2.exe`** — Windows x64 installer (`.mtp` file association + upgrade path)
+- **`MyTweakerStudio-1.3.2-portable-x64.zip`** — Standalone portable build (`MyTweakerStudio.exe` + `portable.flag`)
+- **`Seiiertags_NotificationStyler_1.3.2.mtp`** — Official signed Notification Center Styler plugin (requires `MyTweakerStudio 1.3.2+`)
+- **`SHA256SUMS.txt`** — Release SHA-256 checksums
 
-> **Note on Windows SmartScreen:** Unsigned indie executables may trigger an "Unknown Publisher" SmartScreen notice on first launch (*More info -> Run anyway*). You can always verify hashes against `SHA256SUMS.txt` or build directly from source below.
+> **Note on Windows SmartScreen:** Unsigned indie builds may show an "Unknown Publisher" notice (*More info -> Run anyway*). Verify SHA-256 against `SHA256SUMS.txt` or build cleanly from source below.
 
 ---
 
 ## Building from Source
 
-Prerequisites:
-- [Rust](https://www.rust-lang.org/) (`cargo` / MSVC x64 toolchain)
-- [.NET 8 SDK](https://dotnet.microsoft.com/)
-- [Inno Setup 7](https://jrsoftware.org/isinfo.php) (optional, for building `MyTweakerStudio-Setup-1.3.0.exe`)
+Prerequisites: [Rust](https://www.rust-lang.org/), [.NET 8 SDK](https://dotnet.microsoft.com/), [Visual Studio C++ Build Tools](https://visualstudio.microsoft.com/downloads/) (for `notification_center_styler.cpp`), and [Inno Setup 7](https://jrsoftware.org/isinfo.php).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-This script runs `cargo test`, builds `mytweaker_core.dll` in release mode, runs `dotnet test` (`tests\MyTweakerStudio.Tests`), publishes the self-contained single-file `MyTweakerStudio.exe`, packages the Inno Setup installer and portable ZIP into `dist\`, and generates `SHA256SUMS.txt`.
-
 ---
 
-## Русское описание
+## Русское описание (`v1.3.2`)
 
-**MyTweakerStudio** — нативное приложение для тонкой настройки, оптимизации и кастомизации Windows 10 и Windows 11 на **C# (.NET 8 WPF)** и **Rust (`mytweaker_core`)**.
+**MyTweakerStudio 1.3.2** — нативная программа для настройки, оптимизации и кастомизации Windows 10 / 11 (**C# .NET 8 WPF + Rust**).
 
-Официальный Telegram-канал с обновлениями, темами и подписанными `.mtp`-плагинами: **https://t.me/MyTweaker**
+Официальный Telegram-канал с обновлениями и `.mtp`-плагинами: **https://t.me/MyTweaker**
 
-### Основные возможности
-- **Более 115 проверенных твиков и категория `Services`:** настройки интерфейса, производительности, сети, электропитания, приватности и системных служб Windows 10 / 11 с маркировкой рисков.
-- **Полный откат через файл памяти (`memory.mts`):** программа запоминает исходные значения системы до изменений и позволяет откатить любой твик или вернуть всё как было в 1 клик. Поддерживается Portable-режим.
-- **Подписанные плагины (`.mtp`):** установка тем оформления, кастомных твиков и исправлений двойным кликом по файлу `.mtp` с проверкой цифровой подписи **ECDSA P-256 + SHA-256** по встроенному публичному ключу (поддельные или изменённые файлы блокируются).
-- **Мастерская и нативные моды:** кастомные твики, моды Windows и моды интерфейса, компиляция C++/DLL-модов (Windhawk-стиль через `wts_mod_sdk.h`), мини-приложения и **Safe Mode**.
-- **Автоматизация и RAM:** профили в 1 клик, экспорт/импорт `.mtsprofile`, живой график и очистка оперативной памяти, двуязычный интерфейс (**Русский / English**).
+### Что исправлено и добавлено в `1.3.2`
+- **Закрыты баги и уязвимости версии `1.3.0`:** строгая проверка минимальной версии `min_app_version` в `.mtp`, блокировка path-traversal в ID и путях DLL, защита от подделки подписи `Seiiertags ✓`, непрозрачное и контрастное окно установки плагинов.
+- **Автозапуск с Windows и фоновый трей:** автоматический старт в фоне через Планировщик задач без UAC и отслеживание процессов `ShellHost.exe` / `ShellExperienceHost.exe`.
+- **Стилизация Центра уведомлений Windows 11 (в 1 клик):** отдельный официальный плагин `Seiiertags_NotificationStyler_1.3.2.mtp` (требует **1.3.2+**) добавляет 6 готовых тем стекла/акрила (*Liquid Glass*, *Translucent Shell*, *Frosty Glass*, *Matter Dark*, *Midnight Rose*, *Amber Glow*) и твики прозрачности.
 
 ---
 

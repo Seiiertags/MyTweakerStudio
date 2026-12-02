@@ -108,6 +108,23 @@ public partial class PluginInstallWindow : Window
                 StatusFooterText.Text = Loc.T("Verify you trust this author before installing.", "Убедитесь, что доверяете автору перед установкой.");
                 break;
 
+            case MtpSignatureStatus.UpdateRequired:
+                OfficialAuthorBadge.Visibility = v.IsOfficialAuthor ? Visibility.Visible : Visibility.Collapsed;
+                if (v.IsOfficialAuthor && !string.IsNullOrWhiteSpace(v.Package?.Author))
+                    OfficialAuthorBadgeText.Text = $"✓ {v.Package.Author}";
+                SigHeadlineText.Text = "⬆ " + v.Headline;
+                SigBannerBorder.Background = MakeOpaqueBlend("#2C2214", "#2A2115");
+                SigBannerBorder.BorderBrush = TryBrush("WarningBrush", "#F7C065");
+                SigHeadlineText.Foreground = TryBrush("WarningBrush", "#F7C065");
+                InstallBtn.Content = Loc.T(
+                    $"⬆ Update to {v.Package?.MinAppVersion ?? "1.3.2"}+",
+                    $"⬆ Обновитесь до {v.Package?.MinAppVersion ?? "1.3.2"}+");
+                InstallBtn.IsEnabled = false;
+                StatusFooterText.Text = Loc.T(
+                    "Please download the latest MyTweakerStudio release first.",
+                    "Скачайте актуальную версию MyTweakerStudio для установки.");
+                break;
+
             default:
                 OfficialAuthorBadge.Visibility = Visibility.Collapsed;
                 SigHeadlineText.Text = "⛔ " + v.Headline;
@@ -140,6 +157,12 @@ public partial class PluginInstallWindow : Window
 
         if (p.EnableTweakIds.Count > 0)
             sb.AppendLine(Loc.T($"  • Auto-enables tweaks: {string.Join(", ", p.EnableTweakIds)}", $"  • Авто-активация твиков: {string.Join(", ", p.EnableTweakIds)}"));
+        if (p.NotificationStyler != null)
+            sb.AppendLine(Loc.T(
+                $"  • Notification Center Styler: preset \"{p.NotificationStyler.PresetId}\" (opacity {p.NotificationStyler.OpacityPercent}%, radius {p.NotificationStyler.CornerRadius}px)",
+                $"  • Стилизатор Центра уведомлений Win11: пресет «{p.NotificationStyler.PresetId}» (непрозрачность {p.NotificationStyler.OpacityPercent}%, скругление {p.NotificationStyler.CornerRadius}px)"));
+        if (p.EnableAutostart)
+            sb.AppendLine(Loc.T("  • Auto-start at Windows logon: Enabled (background tray)", "  • Автозапуск при старте Windows: Вкл (в трее)"));
 
         return sb.ToString().TrimEnd();
     }

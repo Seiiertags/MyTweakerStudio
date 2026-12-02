@@ -7,6 +7,7 @@ namespace WinTweakStudio;
 public partial class App : Application
 {
     public static string? StartupPluginPath { get; private set; }
+    public static bool IsAutostartLaunch { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -14,10 +15,15 @@ public partial class App : Application
         {
             if (string.IsNullOrWhiteSpace(arg)) continue;
             var cleaned = arg.Trim().Trim('"');
+            if (string.Equals(cleaned, "--autostart", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cleaned, "--minimized", StringComparison.OrdinalIgnoreCase))
+            {
+                IsAutostartLaunch = true;
+                continue;
+            }
             if (cleaned.EndsWith(PluginSystemService.PluginExtension, StringComparison.OrdinalIgnoreCase) && File.Exists(cleaned))
             {
                 StartupPluginPath = Path.GetFullPath(cleaned);
-                break;
             }
         }
 
@@ -48,7 +54,7 @@ public partial class App : Application
             RecordFatalCrash(args.Exception, "DispatcherUnhandledException");
             MessageBox.Show(
                 $"{(Loc.IsEnglish ? "Unexpected error:" : "Произошла непредвиденная ошибка:")}\n{args.Exception.Message}",
-                "MyTweakerStudio 1.3.0",
+                "MyTweakerStudio 1.3.2",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             args.Handled = true;

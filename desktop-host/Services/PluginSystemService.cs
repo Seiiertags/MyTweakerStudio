@@ -18,6 +18,7 @@ public static class PluginSystemService
 {
     public const string PluginExtension = ".mtp";
     public const string PluginProgId = "MyTweakerStudio.Plugin";
+    public const string CurrentAppVersion = "1.3.2";
 
     /// <summary>
     /// Embedded official ECDSA P-256 public key (SubjectPublicKeyInfo, Base64).
@@ -220,7 +221,8 @@ public static class PluginSystemService
         string changelog = "",
         string? id = null,
         string? keyDir = null,
-        ECDsa? explicitSigner = null)
+        ECDsa? explicitSigner = null,
+        string? minAppVersion = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Plugin name is required.", nameof(name));
@@ -240,7 +242,7 @@ public static class PluginSystemService
             Changelog = changelog?.Trim() ?? "",
             Author = string.IsNullOrWhiteSpace(author) ? "MyTweakerStudio Author" : author.Trim(),
             CreatedUtc = DateTime.UtcNow.ToString("O"),
-            MinAppVersion = "1.3.0",
+            MinAppVersion = string.IsNullOrWhiteSpace(minAppVersion) ? CurrentAppVersion : minAppVersion.Trim(),
             Payload = payload ?? new MtpPluginPayload(),
             Algorithm = MtpPluginPackage.DefaultAlgorithm,
             SignerPublicKeySpkiB64 = spkiB64,
@@ -360,6 +362,26 @@ public static class PluginSystemService
         }
 
         var isOfficial = string.Equals(signerKey, officialKey, StringComparison.Ordinal);
+        if (!string.IsNullOrWhiteSpace(pkg.MinAppVersion) && CompareSemVer(pkg.MinAppVersion, CurrentAppVersion) > 0)
+        {
+            return new MtpVerificationResult
+            {
+                Status = MtpSignatureStatus.UpdateRequired,
+                IsSignatureMathematicallyValid = true,
+                IsOfficialAuthor = isOfficial,
+                IsSafeToInstall = false,
+                SignerFingerprint = signerFp,
+                OfficialFingerprint = officialFp,
+                Package = pkg,
+                Headline = Loc.T(
+                    $"Update required: MyTweakerStudio {pkg.MinAppVersion}+",
+                    $"Требуется обновление MyTweakerStudio до версии {pkg.MinAppVersion}+"),
+                Details = Loc.T(
+                    $"You are running {CurrentAppVersion}, while this plugin requires {pkg.MinAppVersion}+ for patched security and new features.",
+                    $"У вас установлена версия {CurrentAppVersion}, а плагин требует {pkg.MinAppVersion}+ (с закрытыми уязвимостями и новым движком). Скачайте свежий релиз с GitHub.")
+            };
+        }
+
         if (isOfficial)
         {
             return new MtpVerificationResult
@@ -426,6 +448,8 @@ public static class PluginSystemService
         foreach (var tw in pkg.Payload.CustomTweaks)
         {
             if (string.IsNullOrWhiteSpace(tw.Id)) tw.Id = $"mtp.{Slugify(tw.Name)}";
+            if (!IsSafeIdentifier(tw.Id))
+                return new MtpInstallResult { Ok = false, Message = Loc.T("Blocked unsafe tweak identifier.", "Небезопасный идентификатор твика заблокирован."), Verification = verification };
             if (string.IsNullOrWhiteSpace(tw.AuthorName)) tw.AuthorName = pkg.Author;
             var res = CoreBridge.SaveCustomTweak(memoryPath, tw);
             if (!res.Ok)
@@ -438,6 +462,12 @@ public static class PluginSystemService
         foreach (var mod in pkg.Payload.Mods)
         {
             if (string.IsNullOrWhiteSpace(mod.Id)) mod.Id = $"mtp.mod.{Slugify(mod.Name)}";
+            if (!IsSafeIdentifier(mod.Id))
+                return new MtpInstallResult { Ok = false, Message = Loc.T("Blocked unsafe mod identifier.", "Небезопасный идентификатор мода заблокирован."), Verification = verification };
+            if (mod.Id == NotificationStylerService.ModId && NotificationStylerService.EnsureDllExtracted(out var stylerDll))
+                mod.DllPath = stylerDll;
+            if (!string.IsNullOrWhiteSpace(mod.DllPath) && mod.DllPath.Contains(".."))
+                return new MtpInstallResult { Ok = false, Message = Loc.T("Blocked unsafe DLL path.", "Небезопасный путь DLL заблокирован."), Verification = verification };
             if (string.IsNullOrWhiteSpace(mod.AuthorName)) mod.AuthorName = pkg.Author;
             if (string.IsNullOrWhiteSpace(mod.Author)) mod.Author = pkg.Author;
             var res = CoreBridge.SaveMod(memoryPath, mod);
@@ -451,6 +481,8 @@ public static class PluginSystemService
         foreach (var profile in pkg.Payload.CustomProfiles)
         {
             if (string.IsNullOrWhiteSpace(profile.Id)) profile.Id = $"mtp.profile.{Slugify(profile.Name)}";
+            if (!IsSafeIdentifier(profile.Id))
+                return new MtpInstallResult { Ok = false, Message = Loc.T("Blocked unsafe profile identifier.", "Небезопасный идентификатор профиля заблокирован."), Verification = verification };
             var res = CoreBridge.SaveCustomProfile(memoryPath, profile);
             if (!res.Ok)
             {
@@ -462,6 +494,8 @@ public static class PluginSystemService
         foreach (var app in pkg.Payload.MiniApps)
         {
             if (string.IsNullOrWhiteSpace(app.Id)) app.Id = $"mtp.app.{Slugify(app.Name)}";
+            if (!IsSafeIdentifier(app.Id))
+                return new MtpInstallResult { Ok = false, Message = Loc.T("Blocked unsafe app identifier.", "Небезопасный идентификатор приложения заблокирован."), Verification = verification };
             var res = WorkshopBridge.SaveMiniApp(memoryPath, app);
             if (!res.Ok)
             {
@@ -472,8 +506,18 @@ public static class PluginSystemService
 
         foreach (var tweakId in pkg.Payload.EnableTweakIds)
         {
-            if (!string.IsNullOrWhiteSpace(tweakId))
+            if (!string.IsNullOrWhiteSpace(tweakId) && IsSafeIdentifier(tweakId))
                 _ = CoreBridge.ApplyTweak(memoryPath, tweakId.Trim(), true);
+        }
+
+        if (pkg.Payload.NotificationStyler != null)
+        {
+            _ = NotificationStylerService.ApplyNow(pkg.Payload.NotificationStyler, forceReattach: true);
+        }
+
+        if (pkg.Payload.EnableAutostart)
+        {
+            _ = StartupService.SetWindowsAutostart(true);
         }
 
         return new MtpInstallResult
@@ -578,6 +622,33 @@ public static class PluginSystemService
         [property: JsonPropertyName("algorithm")] string Algorithm,
         [property: JsonPropertyName("signer_public_key_spki_b64")] string SignerPublicKeySpkiB64,
         [property: JsonPropertyName("payload")] MtpPluginPayload Payload);
+
+    public static int CompareSemVer(string a, string b)
+    {
+        static int[] ParseParts(string v)
+        {
+            var raw = (v ?? "0.0.0").Trim().TrimStart('v', 'V').Split('.');
+            int p0 = raw.Length > 0 && int.TryParse(new string(raw[0].TakeWhile(char.IsDigit).ToArray()), out var n0) ? n0 : 0;
+            int p1 = raw.Length > 1 && int.TryParse(new string(raw[1].TakeWhile(char.IsDigit).ToArray()), out var n1) ? n1 : 0;
+            int p2 = raw.Length > 2 && int.TryParse(new string(raw[2].TakeWhile(char.IsDigit).ToArray()), out var n2) ? n2 : 0;
+            return [p0, p1, p2];
+        }
+
+        var pa = ParseParts(a);
+        var pb = ParseParts(b);
+        for (int i = 0; i < 3; i++)
+        {
+            if (pa[i] != pb[i]) return pa[i].CompareTo(pb[i]);
+        }
+        return 0;
+    }
+
+    public static bool IsSafeIdentifier(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || id.Length > 96) return false;
+        if (id.Contains("..") || id.Contains('/') || id.Contains('\\') || id.Contains(':')) return false;
+        return id.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_');
+    }
 
     private static string Slugify(string value)
     {

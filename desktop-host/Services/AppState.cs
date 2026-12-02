@@ -153,5 +153,11 @@ public sealed class AppState : IDisposable
     public void Navigate(string page, string? category = null) =>
         NavigateRequested?.Invoke(page, category);
 
-    public void Dispose() => MiniApps.Dispose();
+    public bool IsDisposedSafe { get; private set; }
+
+    public void Dispose()
+    {
+        IsDisposedSafe = true;
+        MiniApps.Dispose();
+    }
 }

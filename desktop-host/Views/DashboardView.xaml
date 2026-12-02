@@ -20,7 +20,7 @@
 
                     <StackPanel Grid.Column="0">
                         <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="10,4" HorizontalAlignment="Left" Margin="0,0,0,12">
-                            <TextBlock x:Name="HeroBadgeText" Text="✦  MYTWEAKERSTUDIO 1.3.0  ·  C# + RUST" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="HeroBadgeText" Text="✦  MYTWEAKERSTUDIO 1.3.2  ·  C# + RUST" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                         </Border>
                         <TextBlock x:Name="HeroHeading" FontSize="31" FontWeight="Bold" LineHeight="37">
                             <Run x:Name="HeroTitle1Run" Text="Твой Windows."/>

@@ -52,6 +52,8 @@ public partial class MainWindow : Window
     private readonly AppState _state = new();
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.4) };
     private readonly DispatcherTimer _ramTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _shellWatcherTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+    private TrayIconService? _tray;
     private string _currentPage = "home";
     private string? _pendingCategory;
 
@@ -87,9 +89,19 @@ public partial class MainWindow : Window
             }
         };
 
+        _shellWatcherTimer.Tick += async (_, _) =>
+        {
+            if (!_state.IsDisposedSafe && NotificationStylerService.IsStylerEnabledInMemoryOrRegistry(_state.Payload.Memory))
+            {
+                await Task.Run(() => NotificationStylerService.CheckAndAttachNewShellProcesses(_state.Payload.Memory));
+            }
+        };
+
         StateChanged += (_, _) => SyncWindowMaximizedState();
         Closed += (_, _) =>
         {
+            _shellWatcherTimer.Stop();
+            _tray?.Dispose();
             Loc.LanguageChanged -= ApplyLocalization;
             _state.Dispose();
         };
@@ -98,6 +110,23 @@ public partial class MainWindow : Window
         {
             var hwnd = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+            if (App.IsAutostartLaunch || StartupService.IsAutostartEnabled())
+            {
+                _tray = new TrayIconService(hwnd, "MyTweakerStudio 1.3.2");
+                _tray.OpenRequested += () => Dispatcher.Invoke(() =>
+                {
+                    Show();
+                    ShowInTaskbar = true;
+                    WindowState = WindowState.Normal;
+                    Activate();
+                });
+                _tray.ReapplyRequested += () => _ = Task.Run(() =>
+                {
+                    var cfg = NotificationStylerService.LoadConfig();
+                    NotificationStylerService.ApplyNow(cfg, forceReattach: true);
+                });
+                _tray.ExitRequested += () => Dispatcher.Invoke(Close);
+            }
         };
 
         Loaded += async (_, _) =>
@@ -109,12 +138,29 @@ public partial class MainWindow : Window
             ShowPage("home");
             _ramTimer.Start();
 
+            if (NotificationStylerService.IsStylerEnabledInMemoryOrRegistry(_state.Payload.Memory))
+            {
+                await Task.Run(() => NotificationStylerService.ApplyNow(NotificationStylerService.LoadConfig()));
+                _shellWatcherTimer.Start();
+            }
+
+            if (App.IsAutostartLaunch)
+            {
+                ShowInTaskbar = false;
+                Hide();
+            }
+
             var startupPlugin = App.StartupPluginPath;
             if (!string.IsNullOrWhiteSpace(startupPlugin) && System.IO.File.Exists(startupPlugin))
             {
+                Show();
+                ShowInTaskbar = true;
+                WindowState = WindowState.Normal;
                 var dlg = new PluginInstallWindow(_state, startupPlugin) { Owner = this };
                 if (dlg.ShowDialog() == true)
                 {
+                    if (NotificationStylerService.IsStylerEnabledInMemoryOrRegistry(_state.Payload.Memory) && !_shellWatcherTimer.IsEnabled)
+                        _shellWatcherTimer.Start();
                     ShowPage("workshop");
                 }
             }
@@ -123,6 +169,11 @@ public partial class MainWindow : Window
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (_tray != null && _tray.HandleWindowMessage(msg, wParam, lParam))
+        {
+            handled = true;
+            return nint.Zero;
+        }
         if (msg == WM_GETMINMAXINFO)
         {
             var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);

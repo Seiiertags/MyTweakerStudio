@@ -2,6 +2,18 @@ using System.Text.Json.Serialization;
 
 namespace WinTweakStudio.Models;
 
+public sealed class NotificationStylerSettings
+{
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+    [JsonPropertyName("preset_id")] public string PresetId { get; set; } = "liquid-glass";
+    [JsonPropertyName("opacity_percent")] public int OpacityPercent { get; set; } = 52;
+    [JsonPropertyName("corner_radius")] public int CornerRadius { get; set; } = 16;
+    [JsonPropertyName("backdrop_type")] public int BackdropType { get; set; } = 3;
+    [JsonPropertyName("tint_hex")] public string TintHex { get; set; } = "";
+    [JsonPropertyName("accent_hex")] public string AccentHex { get; set; } = "";
+    [JsonPropertyName("border_hex")] public string BorderHex { get; set; } = "";
+}
+
 public sealed class MtpPluginPayload
 {
     [JsonPropertyName("custom_tweaks")] public List<CustomTweakSnapshot> CustomTweaks { get; set; } = [];
@@ -9,6 +21,8 @@ public sealed class MtpPluginPayload
     [JsonPropertyName("custom_profiles")] public List<CustomProfile> CustomProfiles { get; set; } = [];
     [JsonPropertyName("mini_apps")] public List<MiniAppConfig> MiniApps { get; set; } = [];
     [JsonPropertyName("enable_tweak_ids")] public List<string> EnableTweakIds { get; set; } = [];
+    [JsonPropertyName("enable_autostart")] public bool EnableAutostart { get; set; }
+    [JsonPropertyName("notification_styler")] public NotificationStylerSettings? NotificationStyler { get; set; }
 }
 
 public sealed class MtpPluginPackage
@@ -24,7 +38,7 @@ public sealed class MtpPluginPackage
     [JsonPropertyName("changelog")] public string Changelog { get; set; } = "";
     [JsonPropertyName("author")] public string Author { get; set; } = "";
     [JsonPropertyName("created_utc")] public string CreatedUtc { get; set; } = "";
-    [JsonPropertyName("min_app_version")] public string MinAppVersion { get; set; } = "1.3.0";
+    [JsonPropertyName("min_app_version")] public string MinAppVersion { get; set; } = "1.3.2";
     [JsonPropertyName("payload")] public MtpPluginPayload Payload { get; set; } = new();
     [JsonPropertyName("algorithm")] public string Algorithm { get; set; } = DefaultAlgorithm;
     [JsonPropertyName("signer_public_key_spki_b64")] public string SignerPublicKeySpkiB64 { get; set; } = "";
@@ -37,7 +51,8 @@ public enum MtpSignatureStatus
     OfficialAuthor,
     ThirdPartyValid,
     Tampered,
-    Unsigned
+    Unsigned,
+    UpdateRequired
 }
 
 public sealed class MtpVerificationResult

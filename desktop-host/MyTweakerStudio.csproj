@@ -9,8 +9,8 @@
     <RootNamespace>WinTweakStudio</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
-    <InformationalVersion>1.3.0</InformationalVersion>
+    <Version>1.3.2</Version>
+    <InformationalVersion>1.3.2</InformationalVersion>
     <Product>MyTweakerStudio</Product>
     <Company>MyTweakerStudio</Company>
     <Copyright>© 2026 MyTweakerStudio</Copyright>
@@ -26,6 +26,9 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="Assets\mytweaker_notif_styler.dll"
+                      Condition="Exists('Assets\mytweaker_notif_styler.dll')"
+                      LogicalName="mytweaker_notif_styler.dll" />
     <EmbeddedResource Include="..\rust-core\target\release\mytweaker_core.dll"
                       Condition="Exists('..\rust-core\target\release\mytweaker_core.dll')"
                       LogicalName="mytweaker_core.dll" />

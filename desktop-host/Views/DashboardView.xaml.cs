@@ -50,7 +50,7 @@ public partial class DashboardView : UserControl
 
         var (hudTitle, hudBadge) = ThemeManager.ActiveHudOverrides;
         HeroBadgeText.Text = string.IsNullOrWhiteSpace(hudBadge)
-            ? "✦  MYTWEAKERSTUDIO 1.3.0  ·  C# + RUST"
+            ? "✦  MYTWEAKERSTUDIO 1.3.2  ·  C# + RUST"
             : hudBadge;
         HeroAccentRun.Text = string.IsNullOrWhiteSpace(hudTitle)
             ? Loc.T("dash_title_2")

@@ -494,6 +494,23 @@ public class UnitTests
             Assert.Contains(dash.Memory.CustomTweaks, t => t.Id == "mtp.test.tweak");
             Assert.Contains(dash.Memory.Mods, m => m.Id == "mtp.test.mod");
             Assert.Contains(dash.Memory.CustomProfiles, p => p.Id == "mtp.test.profile");
+
+            // 6. Enforce min_app_version gating (1.3.2 security fix) & unsafe ID blocking
+            var futurePkg = PluginSystemService.CreateSignedPackage(
+                "Future Plugin", "2.0.0", "AuthorTester", "Needs newer app",
+                new MtpPluginPayload(), keyDir: keyDir2, minAppVersion: "9.9.0");
+            var updateVer = PluginSystemService.VerifyPackage(futurePkg, officialPublicKeyOverrideB64: pubB64);
+            Assert.Equal(MtpSignatureStatus.UpdateRequired, updateVer.Status);
+            Assert.False(updateVer.IsSafeToInstall);
+            var blockedUpdate = PluginSystemService.InstallPackage(memPath, futurePkg, allowThirdParty: true, officialPublicKeyOverrideB64: pubB64);
+            Assert.False(blockedUpdate.Ok);
+
+            Assert.True(PluginSystemService.CompareSemVer("1.3.2", "1.3.0") > 0);
+            Assert.Equal(0, PluginSystemService.CompareSemVer("1.3.2", PluginSystemService.CurrentAppVersion));
+            Assert.False(PluginSystemService.IsSafeIdentifier("../evil"));
+            Assert.False(PluginSystemService.IsSafeIdentifier(@"bad\path"));
+            Assert.True(PluginSystemService.IsSafeIdentifier("seiiertags.notif_styler-1"));
+            Assert.True(NotificationStylerService.Presets.Count >= 5);
         }
         finally
         {

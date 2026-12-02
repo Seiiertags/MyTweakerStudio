@@ -81,7 +81,7 @@ public static class Loc
 
     private static readonly Dictionary<string, string> Ru = new()
     {
-        ["app_sub"] = "1.3.0  ·  C# + RUST",
+        ["app_sub"] = "1.3.2  ·  C# + RUST",
         ["workspace"] = "РАБОЧЕЕ ПРОСТРАНСТВО",
         ["nav_home"] = "Обзор",
         ["nav_tweaks"] = "Твики Windows",
@@ -190,7 +190,7 @@ public static class Loc
 
     private static readonly Dictionary<string, string> En = new()
     {
-        ["app_sub"] = "1.3.0  ·  C# + RUST",
+        ["app_sub"] = "1.3.2  ·  C# + RUST",
         ["workspace"] = "WORKSPACE",
         ["nav_home"] = "Overview",
         ["nav_tweaks"] = "Windows Tweaks",

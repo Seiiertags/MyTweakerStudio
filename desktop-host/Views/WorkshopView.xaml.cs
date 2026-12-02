@@ -1500,6 +1500,8 @@ void Wh_ModUninit(void) {
             ? Loc.T("Windows association (.mtp): ✓ Registered (double-click opens Plugin Installer)", "Ассоциация в Windows (.mtp): ✓ Активна (двойной клик запускает установщик)")
             : Loc.T("Windows association (.mtp): Not registered yet", "Ассоциация в Windows (.mtp): Пока не привязана");
 
+        RefreshNotificationStylerPanel();
+
         var mem = _state.Payload.Memory;
         int customTweaks = mem.CustomTweaks.Count;
         int userMods = mem.Mods.Count(m => m.AuthorId != "mts-team");
@@ -1696,6 +1698,152 @@ void Wh_ModUninit(void) {
         sp.Children.Add(btns);
         win.Content = sp;
         return win.ShowDialog() == true ? pwd.Password : null;
+    }
+
+    private bool _loadingNotifUi;
+    private string _selectedNotifPresetId = "liquid-glass";
+
+    private void RefreshNotificationStylerPanel()
+    {
+        if (NotifStylerStudioBorder == null) return;
+        _loadingNotifUi = true;
+        try
+        {
+            NotifStylerTitleText.Text = Loc.T("✨ Windows 11 Notification Center Styler", "✨ Стилизация Центра уведомлений Windows 11");
+            NotifStylerSubText.Text = Loc.T(
+                "One-click translucent Acrylic/Glass styling for Control Center & Notifications (ShellHost / ShellExperienceHost).",
+                "Автоматическая настройка прозрачности, блюра и скругления Центра уведомлений (ShellHost / ShellExperienceHost) в 1 клик.");
+            NotifAutostartCheck.Content = Loc.T("Auto-start at Windows logon (tray)", "Автозапуск при входе в Windows (трей)");
+            NotifStylerLockedHint.Text = Loc.T(
+                "🔒 Install the official \"Seiiertags Notification Styler\" plugin (.mtp 1.3.2+) to unlock 1-click presets & autostart.",
+                "🔒 Для активации установите официальный плагин «Seiiertags Notification Styler» (.mtp 1.3.2+).");
+            NotifApplyBtn.Content = Loc.T("✨ Apply to Notifications", "✨ Применить к уведомлениям");
+            NotifDisableBtn.Content = Loc.T("Disable Style", "Отключить стиль");
+
+            bool unlocked = _state.Payload.Memory.Mods.Any(m => m.Id == NotificationStylerService.ModId)
+                || NotificationStylerService.IsStylerEnabledInMemoryOrRegistry(_state.Payload.Memory);
+
+            NotifStylerLockedHint.Visibility = unlocked ? Visibility.Collapsed : Visibility.Visible;
+            NotifStylerControlsPanel.Visibility = unlocked ? Visibility.Visible : Visibility.Collapsed;
+            NotifAutostartCheck.IsChecked = StartupService.IsAutostartEnabled();
+            NotifAutostartCheck.IsEnabled = unlocked;
+
+            var cfg = NotificationStylerService.LoadConfig();
+            _selectedNotifPresetId = string.IsNullOrWhiteSpace(cfg.PresetId) ? "liquid-glass" : cfg.PresetId;
+            NotifOpacitySlider.Value = Math.Clamp(cfg.OpacityPercent, 15, 95);
+            NotifRadiusSlider.Value = Math.Clamp(cfg.CornerRadius, 0, 24);
+            UpdateNotifSliderLabels();
+
+            NotifPresetButtonsPanel.Children.Clear();
+            foreach (var preset in NotificationStylerService.Presets)
+            {
+                bool active = preset.Id == _selectedNotifPresetId;
+                var btn = new Button
+                {
+                    Content = preset.Name,
+                    ToolTip = preset.Description,
+                    Style = (Style)FindResource("GhostBtn"),
+                    Padding = new Thickness(11, 6, 11, 6),
+                    Margin = new Thickness(0, 0, 8, 8)
+                };
+                btn.SetResourceReference(BackgroundProperty, active ? "AccentSoftBrush" : "CardBrush");
+                btn.SetResourceReference(ForegroundProperty, active ? "AccentBrush" : "TextBrush");
+                btn.SetResourceReference(BorderBrushProperty, active ? "AccentBorderBrush" : "GlassBorderBrush");
+                btn.Click += (_, _) =>
+                {
+                    _selectedNotifPresetId = preset.Id;
+                    _loadingNotifUi = true;
+                    NotifOpacitySlider.Value = preset.DefaultOpacity;
+                    NotifRadiusSlider.Value = preset.DefaultRadius;
+                    UpdateNotifSliderLabels();
+                    _loadingNotifUi = false;
+                    ApplyCurrentNotifPreset(forceReattach: true);
+                };
+                NotifPresetButtonsPanel.Children.Add(btn);
+            }
+
+            NotifStylerStatusText.Text = cfg.Enabled
+                ? Loc.T($"Active preset: {_selectedNotifPresetId}", $"Активный пресет: {_selectedNotifPresetId}")
+                : Loc.T("Styler is currently disabled.", "Стилизатор сейчас отключён.");
+        }
+        finally
+        {
+            _loadingNotifUi = false;
+        }
+    }
+
+    private void UpdateNotifSliderLabels()
+    {
+        if (NotifOpacityLabel == null || NotifRadiusLabel == null) return;
+        int op = (int)NotifOpacitySlider.Value;
+        int rad = (int)NotifRadiusSlider.Value;
+        NotifOpacityLabel.Text = Loc.T($"Glass opacity: {op}%", $"Прозрачность стекла: {op}%");
+        NotifRadiusLabel.Text = Loc.T($"Corner radius: {rad} px", $"Скругление углов: {rad} px");
+    }
+
+    private void OnNotifSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loadingNotifUi) UpdateNotifSliderLabels();
+    }
+
+    private void OnNotifAutostartChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingNotifUi) return;
+        bool enable = NotifAutostartCheck.IsChecked == true;
+        var (ok, msg) = StartupService.SetWindowsAutostart(enable);
+        _state.Notify(msg, !ok);
+    }
+
+    private async void OnApplyNotifStylerClick(object sender, RoutedEventArgs e)
+    {
+        ApplyCurrentNotifPreset(forceReattach: true);
+        await Task.CompletedTask;
+    }
+
+    private async void ApplyCurrentNotifPreset(bool forceReattach)
+    {
+        var preset = NotificationStylerService.Presets.FirstOrDefault(p => p.Id == _selectedNotifPresetId)
+            ?? NotificationStylerService.Presets[0];
+        var cfg = new NotificationStylerSettings
+        {
+            Enabled = true,
+            PresetId = preset.Id,
+            OpacityPercent = (int)NotifOpacitySlider.Value,
+            CornerRadius = (int)NotifRadiusSlider.Value,
+            BackdropType = preset.BackdropType,
+            TintHex = preset.TintHex,
+            AccentHex = preset.AccentHex,
+            BorderHex = preset.BorderHex
+        };
+
+        var res = await Task.Run(() => NotificationStylerService.ApplyNow(cfg, forceReattach));
+        var mod = _state.Payload.Memory.Mods.FirstOrDefault(m => m.Id == NotificationStylerService.ModId);
+        if (mod != null && !mod.Enabled)
+        {
+            await Task.Run(() => CoreBridge.ToggleMod(_state.MemoryPath, mod.Id, true));
+            await _state.ReloadAsync(_hostWindow);
+        }
+        RefreshNotificationStylerPanel();
+        _state.Notify(res.Message, !res.Ok);
+    }
+
+    private async void OnDisableNotifStylerClick(object sender, RoutedEventArgs e)
+    {
+        var cfg = NotificationStylerService.LoadConfig();
+        cfg.Enabled = false;
+        await Task.Run(() =>
+        {
+            NotificationStylerService.SaveConfig(cfg);
+            NotificationStylerService.Detach();
+        });
+        var mod = _state.Payload.Memory.Mods.FirstOrDefault(m => m.Id == NotificationStylerService.ModId);
+        if (mod != null && mod.Enabled)
+        {
+            await Task.Run(() => CoreBridge.ToggleMod(_state.MemoryPath, mod.Id, false));
+            await _state.ReloadAsync(_hostWindow);
+        }
+        RefreshNotificationStylerPanel();
+        _state.Notify(Loc.T("Notification Center Styler disabled.", "Стилизатор Центра уведомлений отключён."));
     }
 
     private static Border Badge(string text, string bgKey, string fgKey)

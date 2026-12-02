@@ -1,7 +1,7 @@
-; MyTweakerStudio 1.3.0 — Lightweight Bilingual Inno Setup Installer
+; MyTweakerStudio 1.3.2 — Lightweight Bilingual Inno Setup Installer
 #define AppName "MyTweakerStudio"
-#define AppVersion "1.3.0"
-#define AppVersionLabel "1.3.0"
+#define AppVersion "1.3.2"
+#define AppVersionLabel "1.3.2"
 #define AppPublisher "MyTweakerStudio"
 #define AppExeName "MyTweakerStudio.exe"
 
@@ -12,8 +12,8 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersionLabel}
 AppPublisher={#AppPublisher}
 AppCopyright=© 2026 MyTweakerStudio
-VersionInfoVersion=1.3.0.0
-VersionInfoProductVersion=1.3.0
+VersionInfoVersion=1.3.2.0
+VersionInfoProductVersion=1.3.2
 VersionInfoDescription={#AppName} Setup
 DefaultDirName={autopf}\MyTweakerStudio
 DefaultGroupName=MyTweakerStudio
@@ -22,7 +22,7 @@ DisableWelcomePage=no
 ShowLanguageDialog=auto
 LanguageDetectionMethod=uilanguage
 OutputDir=..\dist
-OutputBaseFilename=MyTweakerStudio-Setup-1.3.0
+OutputBaseFilename=MyTweakerStudio-Setup-1.3.2
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
