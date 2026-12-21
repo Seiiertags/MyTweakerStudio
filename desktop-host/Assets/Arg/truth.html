@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ПРОТОКОЛ 3301 · ИСТИНА</title>
+  <style>
+    :root {
+      --bg: #05070a;
+      --green: #34d399;
+      --red: #fb7185;
+      --gold: #fbbf24;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 25%, #0c1714 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: "JetBrains Mono", Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+    .panel {
+      width: min(860px, 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(10, 14, 18, 0.92);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65), 0 0 40px rgba(52, 211, 153, 0.08);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--green);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(22px, 4vw, 34px); margin-bottom: 10px; letter-spacing: 0.02em; }
+    .log {
+      background: #030507;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #a7f3d0;
+      min-height: 140px;
+      white-space: pre-wrap;
+    }
+    .hidden { display: none !important; }
+    .btn {
+      margin-top: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green);
+      color: #052e16;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      margin-left: 10px;
+    }
+    .stage-box {
+      margin-top: 18px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: #000;
+      position: relative;
+    }
+    iframe, video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      display: block;
+    }
+    #fallbackCanvas {
+      width: 100%;
+      height: 360px;
+      display: block;
+    }
+    .lyric {
+      text-align: center;
+      font-size: clamp(18px, 3vw, 26px);
+      color: var(--gold);
+      margin-top: 16px;
+      font-weight: 700;
+    }
+    .sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    .ach {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      background: rgba(251, 113, 133, 0.09);
+      color: #fecdd3;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <span class="badge">ПРОТОКОЛ 3301 · ДОСТУП РАЗРЕШЁН</span>
+    <h1 id="headline">Расшифровка секретного архива...</h1>
+    <div id="terminalLog" class="log"></div>
+
+    <div id="reveal" class="hidden">
+      <div class="stage-box">
+        <video id="localVideo" controls autoplay playsinline class="hidden">
+          <source src="rickroll.mp4" type="video/mp4" />
+        </video>
+        <iframe id="ytFrame" class="hidden"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowfullscreen></iframe>
+        <canvas id="fallbackCanvas" width="800" height="360"></canvas>
+      </div>
+      <div class="lyric" id="lyricText">NEVER GONNA GIVE YOU UP 🕺</div>
+      <div class="sub">Ты прошёл всю цепочку Цикады... чтобы получить легендарный рикролл.</div>
+      <div class="ach">
+        <strong>★ Секретное достижение разблокировано:</strong> ты скачал крутой arg .mtp
+      </div>
+      <div>
+        <button class="btn" id="playSynthBtn">▶ Включить оффлайн-мелодию</button>
+        <button class="btn secondary" id="loadYtBtn">🌐 Открыть оригинал на YouTube</button>
+      </div>
+      <div class="sub" style="margin-top:12px;">
+        Совет: если положить свой файл <code>rickroll.mp4</code> рядом с этим <code>truth.html</code>, он запустится автоматически оффлайн.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const lines = [
+      "[OK] Проверка подписи MTS-ECHO-3301-RICK...",
+      "[OK] Извлечение 01_manifest.txt (Base64 -> MTS)",
+      "[OK] Анализ телеграфа 02_echo.wav (Морзе -> ECHO)",
+      "[OK] Чтение спектрограммы 2.6-6.2 kHz (-> 3301)",
+      "[OK] Дешифровка ROT13 + HEX 03_layers.mtp.note (-> RICK)",
+      "[OK] Открываю самое засекреченное знание человечества...",
+      "     3... 2... 1..."
+    ];
+    const logEl = document.getElementById("terminalLog");
+    const headline = document.getElementById("headline");
+    const reveal = document.getElementById("reveal");
+    const localVideo = document.getElementById("localVideo");
+    const ytFrame = document.getElementById("ytFrame");
+    const canvas = document.getElementById("fallbackCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let i = 0;
+    const beep = (freq, dur, vol = 0.05) => {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = "square";
+        o.frequency.value = freq;
+        g.gain.value = vol;
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start();
+        o.stop(ac.currentTime + dur);
+      } catch {}
+    };
+
+    const tick = () => {
+      if (i < lines.length) {
+        logEl.textContent += (i ? "\n" : "") + lines[i];
+        beep(360 + i * 70, 0.06, 0.03);
+        i++;
+        setTimeout(tick, i === lines.length ? 900 : 480);
+      } else {
+        headline.textContent = "ПОПАЛСЯ! ЭТО БЫЛ РИКРОЛЛ";
+        reveal.classList.remove("hidden");
+        startCanvasShow();
+        // Try local rickroll.mp4 first (works offline if user provides it)
+        fetch("rickroll.mp4", { method: "HEAD" })
+          .then(r => {
+            if (r.ok) {
+              canvas.classList.add("hidden");
+              localVideo.classList.remove("hidden");
+              localVideo.play().catch(() => {});
+            } else if (navigator.onLine) {
+              ytFrame.src = "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0";
+              canvas.classList.add("hidden");
+              ytFrame.classList.remove("hidden");
+            }
+          })
+          .catch(() => {
+            if (navigator.onLine) {
+              ytFrame.src = "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0";
+              canvas.classList.add("hidden");
+              ytFrame.classList.remove("hidden");
+            }
+          });
+      }
+    };
+    setTimeout(tick, 300);
+
+    document.getElementById("loadYtBtn").addEventListener("click", () => {
+      window.open("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "_blank", "noopener");
+    });
+
+    // Retro animated neon canvas (100% offline fallback)
+    const lyrics = [
+      "NEVER GONNA GIVE YOU UP",
+      "NEVER GONNA LET YOU DOWN",
+      "NEVER GONNA RUN AROUND",
+      "AND DESERT YOU",
+      "MTS-ECHO-3301-RICK"
+    ];
+    let frame = 0;
+    function startCanvasShow() {
+      const draw = () => {
+        frame++;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = "#06080f";
+        ctx.fillRect(0, 0, w, h);
+
+        // Moving synthwave grid
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.25)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, h * 0.55); ctx.lineTo((x - w/2) * 2.2 + w/2, h); ctx.stroke();
+        }
+        const off = (frame * 2) % 30;
+        for (let y = h * 0.55 + off; y < h; y += 30) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Bouncing neon dancer silhouette
+        const cx = w / 2 + Math.sin(frame * 0.08) * 18;
+        const bob = Math.abs(Math.sin(frame * 0.16)) * 18;
+        const arm = Math.sin(frame * 0.16) * 28;
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(cx, 120 - bob, 24, 0, Math.PI * 2); // head
+        ctx.moveTo(cx, 144 - bob); ctx.lineTo(cx, 224 - bob); // torso
+        ctx.moveTo(cx, 166 - bob); ctx.lineTo(cx - 52, 154 - bob + arm); // left arm
+        ctx.moveTo(cx, 166 - bob); ctx.lineTo(cx + 52, 154 - bob - arm); // right arm
+        ctx.moveTo(cx, 224 - bob); ctx.lineTo(cx - 32, 286 - bob * 0.4); // left leg
+        ctx.moveTo(cx, 224 - bob); ctx.lineTo(cx + 32, 286 - bob * 0.4); // right leg
+        ctx.stroke();
+
+        // Equalizer bars
+        for (let b = 0; b < 24; b++) {
+          const bh = 22 + Math.abs(Math.sin(frame * 0.14 + b * 0.5)) * 75;
+          ctx.fillStyle = b % 2 ? "#34d399" : "#8b7cff";
+          ctx.fillRect(28 + b * 31, h - bh - 12, 18, bh);
+        }
+
+        const idx = Math.floor(frame / 95) % lyrics.length;
+        document.getElementById("lyricText").textContent = lyrics[idx];
+        requestAnimationFrame(draw);
+      };
+      draw();
+    }
+
+    // Play a catchy 8-bit chiptune loop (inspired synth arpeggio) on user click
+    let synthPlaying = false;
+    document.getElementById("playSynthBtn").addEventListener("click", () => {
+      if (synthPlaying) return;
+      synthPlaying = true;
+      const notes = [
+        [293.66, 0.14], [329.63, 0.14], [392.00, 0.14], [329.63, 0.14],
+        [493.88, 0.36], [493.88, 0.36], [440.00, 0.55],
+        [293.66, 0.14], [329.63, 0.14], [392.00, 0.14], [329.63, 0.14],
+        [440.00, 0.36], [440.00, 0.36], [392.00, 0.32], [369.99, 0.18], [329.63, 0.32]
+      ];
+      let ac = new (window.AudioContext || window.webkitAudioContext)();
+      let t = ac.currentTime + 0.05;
+      for (const [f, d] of notes) {
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = "triangle";
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + d);
+        o.connect(g);
+        g.connect(ac.destination);
+        o.start(t);
+        o.stop(t + d + 0.02);
+        t += d + 0.04;
+      }
+      setTimeout(() => { synthPlaying = false; }, (t - ac.currentTime) * 1000 + 200);
+    });
+  </script>
+</body>
+</html>

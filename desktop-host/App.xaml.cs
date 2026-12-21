@@ -8,6 +8,22 @@ public partial class App : Application
 {
     public static string? StartupPluginPath { get; private set; }
     public static bool IsAutostartLaunch { get; private set; }
+    private SingleInstanceService? _instance;
+    private readonly Queue<string?> _pendingActivations = new();
+
+    internal void DrainActivations(MainWindow window)
+    {
+        while (_pendingActivations.TryDequeue(out var path)) window.ActivateFromLaunch(path);
+    }
+
+    private void ActivateFromOtherProcess(string? path)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (MainWindow is MainWindow window && window.IsReadyForActivation) window.ActivateFromLaunch(path);
+            else _pendingActivations.Enqueue(path);
+        }));
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -25,6 +41,20 @@ public partial class App : Application
             {
                 StartupPluginPath = Path.GetFullPath(cleaned);
             }
+        }
+
+        var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        using (identity)
+        {
+            var name = "MyTweakerStudio-" + identity.User?.Value + "-" + System.Diagnostics.Process.GetCurrentProcess().SessionId;
+            _instance = new SingleInstanceService(name, ActivateFromOtherProcess);
+        }
+        if (!_instance.IsPrimary)
+        {
+            try { _instance.Forward(StartupPluginPath); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "MyTweakerStudio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            Shutdown();
+            return;
         }
 
         try
@@ -54,13 +84,19 @@ public partial class App : Application
             RecordFatalCrash(args.Exception, "DispatcherUnhandledException");
             MessageBox.Show(
                 $"{(Loc.IsEnglish ? "Unexpected error:" : "Произошла непредвиденная ошибка:")}\n{args.Exception.Message}",
-                "MyTweakerStudio 1.3.2",
+                "MyTweakerStudio 1.4.0",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             args.Handled = true;
         };
 
         base.OnStartup(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _instance?.Dispose();
+        base.OnExit(e);
     }
 
     private static void RecordFatalCrash(Exception ex, string source)

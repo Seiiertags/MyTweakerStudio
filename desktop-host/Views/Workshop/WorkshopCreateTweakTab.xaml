@@ -1,0 +1,101 @@
+<UserControl x:Class="WinTweakStudio.Views.Workshop.WorkshopCreateTweakTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{DynamicResource UiFont}"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+<Border Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+    <StackPanel>
+        <TextBlock Text="Конструктор пользовательского твика" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+        <TextBlock Text="Твик сохранится в вашем локальном профиле (memory.mts) и сразу появится в каталоге «Твики Windows» с откатом." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10"/>
+
+        <TextBlock Text="Готовые шаблоны (нажмите для автозаполнения):" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,0,6"/>
+        <WrapPanel x:Name="CtTemplatesPanel" Margin="0,0,0,12"/>
+
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="170"/>
+                <ColumnDefinition Width="150"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                <TextBlock Text="Название твика" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="CtNameBox" MinHeight="38" TextWrapping="Wrap" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                <TextBlock Text="Категория" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CtCategoryBox" Height="34" SelectedIndex="3">
+                    <ComboBoxItem Content="Appearance" Tag="Appearance"/>
+                    <ComboBoxItem Content="Taskbar" Tag="Taskbar"/>
+                    <ComboBoxItem Content="Explorer" Tag="Explorer"/>
+                    <ComboBoxItem Content="Performance" Tag="Performance"/>
+                    <ComboBoxItem Content="Memory" Tag="Memory"/>
+                    <ComboBoxItem Content="Privacy" Tag="Privacy"/>
+                    <ComboBoxItem Content="Network" Tag="Network"/>
+                    <ComboBoxItem Content="Services" Tag="Services"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Совместимость" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CtOsBox" Height="34" SelectedIndex="0">
+                    <ComboBoxItem Content="Win 10 + 11" Tag="All"/>
+                    <ComboBoxItem Content="Только Win 11" Tag="Win11"/>
+                    <ComboBoxItem Content="Только Win 10" Tag="Win10"/>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Описание" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+        <TextBox x:Name="CtDescBox" MinHeight="64" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Padding="10,8" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,12"/>
+
+        <Grid Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="180"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                <TextBlock Text="Раздел" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CtHiveBox" Height="38" SelectedIndex="0">
+                    <ComboBoxItem Content="HKCU"/>
+                    <ComboBoxItem Content="HKLM"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                <TextBlock Text="Путь в реестре (без HKCU\)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="CtPathBox" MinHeight="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Text="Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Имя параметра" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="CtValueNameBox" MinHeight="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                <TextBlock Text="Тип данных" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CtTypeBox" Height="38" SelectedIndex="0">
+                    <ComboBoxItem Content="DWORD"/>
+                    <ComboBoxItem Content="SZ"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                <TextBlock Text="Значение при ВКЛ" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="CtOnBox" MinHeight="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Text="1"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Значение при ВЫКЛ" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="CtOffBox" MinHeight="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Text="0"/>
+            </StackPanel>
+        </Grid>
+
+        <Button Style="{StaticResource PrimaryBtn}" HorizontalAlignment="Right" Content="Загрузить твик в локальный каталог" Click="OnCreateCustomTweak"/>
+    </StackPanel>
+</Border>
+</UserControl>

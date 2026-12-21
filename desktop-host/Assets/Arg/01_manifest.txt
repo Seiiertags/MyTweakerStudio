@@ -1,0 +1,16 @@
+========================================================
+           ПРОТОКОЛ 3301 · ВХОДЯЩИЙ СИГНАЛ
+========================================================
+
+Мы искали тех, кто заглядывает глубже интерфейса.
+У тебя есть неделя. Не торопись — файлы помнят всё.
+
+Первый ключ запечатан в 64 знаках:
+
+0KTRgNCw0LPQvNC10L3RgiAjMTogTVRTIHwg0KHQu9GD0YjQsNC5INGC0LjRiNC40L3RgyDQsiAwMl9lY2hvLndhdjog0YHQvdCw0YfQsNC70LAg0YLQtdC70LXQs9GA0LDRhCAo0JzQvtGA0LfQtSkgPSDRhNGA0LDQs9C80LXQvdGCICMyLCDQv9C+0YLQvtC8INGB0L/QtdC60YLRgCAyLjYtNi4yIGtIeiA9INGE0YDQsNCz0LzQtdC90YIgIzMu
+
+Когда расшифруешь — найди второй и третий внутри 02_echo.wav.
+Четвёртый ждёт тебя в 03_layers.mtp.note.
+Финальная формула — в 04_checksum.txt.
+
+Удачи.

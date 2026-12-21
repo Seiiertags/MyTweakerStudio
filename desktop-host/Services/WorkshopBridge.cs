@@ -7,7 +7,6 @@ namespace WinTweakStudio.Services;
 public static class WorkshopBridge
 {
     private const string DllName = "mytweaker_core.dll";
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
     static WorkshopBridge()
     {
@@ -74,12 +73,11 @@ public static class WorkshopBridge
 
     private static T Consume<T>(nint ptr) where T : new()
     {
-        if (ptr == nint.Zero) return new T();
+        if (ptr == nint.Zero) throw new System.IO.InvalidDataException("Native core returned a null pointer.");
         try
         {
             var json = Marshal.PtrToStringUTF8(ptr);
-            if (string.IsNullOrWhiteSpace(json)) return new T();
-            return JsonSerializer.Deserialize<T>(json, JsonOpts) ?? new T();
+            return NativeJson.Deserialize<T>(json);
         }
         finally
         {
@@ -132,65 +130,9 @@ public static class WorkshopBridge
     public static RecoveryStatusResult CheckAndPrepareRecovery(string memoryPath, string? desktopOverride = null, bool simulate = false) =>
         Consume<RecoveryStatusResult>(wts_check_and_prepare_recovery(memoryPath, desktopOverride ?? "", simulate ? 1 : 0));
 
-    public static FileSecurityReport InspectPackageSecurity(string filePath)
-    {
-        var report = new FileSecurityReport();
-        if (string.IsNullOrWhiteSpace(filePath) || !System.IO.File.Exists(filePath))
-            return report;
+    public static FileSecurityReport InspectPackageSecurity(string filePath) =>
+        CoreBridge.InspectPackageSecurity(filePath);
 
-        report.Exists = true;
-        var fi = new System.IO.FileInfo(filePath);
-        report.SizeBytes = fi.Length;
-        var ext = fi.Extension.ToLowerInvariant();
-        report.FileKind = ext switch
-        {
-            ".exe" => "Executable (.exe)",
-            ".dll" => "Native DLL (.dll)",
-            ".cpp" => "C++ Mod Source (.cpp)",
-            ".ps1" => "PowerShell Script (.ps1)",
-            ".bat" or ".cmd" => "Batch Script (.bat/.cmd)",
-            ".py" => "Python Script (.py)",
-            ".mtsmod" => "MyTweakerStudio Package (.mtsmod)",
-            ".reg" => "Registry Script (.reg)",
-            _ => ext
-        };
-
-        try
-        {
-            using var fs = System.IO.File.OpenRead(filePath);
-            var hash = System.Security.Cryptography.SHA256.HashData(fs);
-            report.Sha256 = Convert.ToHexString(hash).ToLowerInvariant();
-        }
-        catch { }
-
-        if (ext is ".exe" or ".dll")
-        {
-            try
-            {
-#pragma warning disable SYSLIB0057
-                var cert = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(filePath);
-#pragma warning restore SYSLIB0057
-                using var cert2 = new System.Security.Cryptography.X509Certificates.X509Certificate2(cert);
-                report.IsSigned = true;
-                report.SignerSubject = cert2.GetNameInfo(System.Security.Cryptography.X509Certificates.X509NameType.SimpleName, false);
-                using var chain = new System.Security.Cryptography.X509Certificates.X509Chain();
-                report.IsSignatureValid = chain.Build(cert2);
-            }
-            catch
-            {
-                report.IsSigned = false;
-            }
-        }
-
-        report.RiskBadge = (ext, report.IsSigned, report.IsSignatureValid) switch
-        {
-            (_, true, true) => "Signed (Valid)",
-            (".exe" or ".dll", true, false) => "Signed (Untrusted)",
-            (".exe" or ".dll", false, _) => "Unsigned Binary",
-            (".ps1" or ".bat" or ".cmd" or ".py", _, _) => "Script (Inspect Before Run)",
-            (".cpp", _, _) => "C++ Source (Compiled Locally)",
-            _ => "Data Package"
-        };
-        return report;
-    }
+    public static List<WorkshopTemplateDto> GetWorkshopTemplates() =>
+        CoreBridge.GetWorkshopTemplates();
 }

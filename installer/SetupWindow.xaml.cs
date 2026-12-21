@@ -158,7 +158,7 @@ public partial class SetupWindow : Window
         {
             var menuDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "MyTweakerStudio");
             Directory.CreateDirectory(menuDir);
-            CreateShortcut(Path.Combine(menuDir, "MyTweakerStudio.lnk"), targetExe, targetDir, "MyTweakerStudio 1.3.0");
+            CreateShortcut(Path.Combine(menuDir, "MyTweakerStudio.lnk"), targetExe, targetDir, "MyTweakerStudio 1.4.0");
             CreateShortcut(Path.Combine(menuDir, "Удалить MyTweakerStudio.lnk"), uninstallerExe, targetDir, "Удалить MyTweakerStudio", "--uninstall");
         }
 

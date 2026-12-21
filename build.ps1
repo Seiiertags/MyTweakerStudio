@@ -17,8 +17,13 @@ $StylerCpp = "$Root\native-mod-sdk\notification_center_styler.cpp"
 $StylerOut = "$Root\desktop-host\Assets\mytweaker_notif_styler.dll"
 if ((Test-Path $Vcvars) -and (Test-Path $StylerCpp)) {
     Write-Host "2b/6 Building native Notification Center Styler DLL..." -ForegroundColor Cyan
-    $clCmd = "call `"$Vcvars`" && cl /nologo /std:c++20 /O2 /EHsc /MT /LD `"$StylerCpp`" /I `"$Root\native-mod-sdk`" /Fo`"$Root\native-mod-sdk\notif_styler.obj`" /Fe:`"$StylerOut`" /link /DLL && del /q `"$Root\native-mod-sdk\notif_styler.obj`" `"$Root\desktop-host\Assets\mytweaker_notif_styler.lib`" `"$Root\desktop-host\Assets\mytweaker_notif_styler.exp`" 2>nul"
-    cmd /c $clCmd | Out-Null
+    $clCmd = "call `"$Vcvars`" && cl /nologo /std:c++20 /O2 /EHsc /MT /LD `"$StylerCpp`" /I `"$Root\native-mod-sdk`" /Fo`"$Root\native-mod-sdk\notif_styler.obj`" /Fe:`"$StylerOut`" /link /DLL"
+    cmd /c $clCmd
+    if ($LASTEXITCODE -ne 0) { throw "Native Notification Styler build failed (exit $LASTEXITCODE)." }
+    Remove-Item "$Root\native-mod-sdk\notif_styler.obj", "$Root\desktop-host\Assets\mytweaker_notif_styler.lib", "$Root\desktop-host\Assets\mytweaker_notif_styler.exp" -Force -ErrorAction SilentlyContinue
+}
+else {
+    throw "Native Notification Styler build tools or source are missing; refusing to publish a stale DLL."
 }
 
 Write-Host "3/6 Publishing single-file MyTweakerStudio.exe..." -ForegroundColor Cyan
@@ -40,7 +45,7 @@ try {
     Write-Warning "Root copy MyTweakerStudio.exe skipped (file in use); updated EXE is ready in dist\MyTweakerStudio.exe."
 }
 
-Write-Host "4/6 Building Inno Setup Installer (MyTweakerStudio-Setup-1.3.2.exe)..." -ForegroundColor Cyan
+Write-Host "4/6 Building Inno Setup Installer (MyTweakerStudio-Setup-1.4.0.exe)..." -ForegroundColor Cyan
 $IsccPath = $null
 $IsccCmd = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
 if ($IsccCmd) {
@@ -63,7 +68,7 @@ if (-not $IsccPath) {
 & $IsccPath "$Root\installer\installer.iss"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "5/6 Creating portable archive (MyTweakerStudio-1.3.2-portable-x64.zip)..." -ForegroundColor Cyan
+Write-Host "5/6 Creating portable archive (MyTweakerStudio-1.4.0-portable-x64.zip)..." -ForegroundColor Cyan
 $PortableStage = "$Root\dist_portable"
 if (Test-Path $PortableStage) { Remove-Item $PortableStage -Recurse -Force }
 New-Item -ItemType Directory -Force $PortableStage | Out-Null
@@ -74,7 +79,7 @@ $zipOk = $false
 for ($attempt = 1; $attempt -le 5; $attempt++) {
     try {
         Start-Sleep -Seconds 2
-        Compress-Archive -Path "$PortableStage\*" -DestinationPath "$Dist\MyTweakerStudio-1.3.2-portable-x64.zip" -Force -ErrorAction Stop
+        Compress-Archive -Path "$PortableStage\*" -DestinationPath "$Dist\MyTweakerStudio-1.4.0-portable-x64.zip" -Force -ErrorAction Stop
         $zipOk = $true
         break
     } catch {

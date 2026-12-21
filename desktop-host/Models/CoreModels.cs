@@ -151,6 +151,46 @@ public sealed class MemoryFile
     [JsonPropertyName("custom_tweaks")] public List<CustomTweakSnapshot> CustomTweaks { get; set; } = [];
     [JsonPropertyName("mods")] public List<WorkshopMod> Mods { get; set; } = [];
     [JsonPropertyName("mini_apps")] public List<MiniAppConfig> MiniApps { get; set; } = [];
+    [JsonPropertyName("active_guard_tweaks")] public List<string> ActiveGuardTweaks { get; set; } = [];
+    [JsonPropertyName("auto_reapply_enabled")] public bool AutoReapplyEnabled { get; set; }
+    [JsonPropertyName("latency_before")] public LatencySnapshot? LatencyBefore { get; set; }
+}
+
+public sealed class LatencySnapshot
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("timestamp_unix")] public ulong TimestampUnix { get; set; }
+    [JsonPropertyName("timer_resolution_ms")] public double TimerResolutionMs { get; set; }
+    [JsonPropertyName("sleep_avg_ms")] public double SleepAvgMs { get; set; }
+    [JsonPropertyName("sleep_p95_ms")] public double SleepP95Ms { get; set; }
+    [JsonPropertyName("jitter_us")] public double JitterUs { get; set; }
+    [JsonPropertyName("dispatch_ns")] public double DispatchNs { get; set; }
+    [JsonPropertyName("reg_read_us")] public double RegReadUs { get; set; }
+    [JsonPropertyName("mem_alloc_us")] public double MemAllocUs { get; set; }
+    [JsonPropertyName("score")] public uint Score { get; set; }
+    [JsonPropertyName("grade")] public string Grade { get; set; } = "";
+    [JsonPropertyName("message")] public string Message { get; set; } = "";
+}
+
+public sealed class ReapplyGuardResult
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("checked_count")] public int CheckedCount { get; set; }
+    [JsonPropertyName("drifted_ids")] public List<string> DriftedIds { get; set; } = [];
+    [JsonPropertyName("restored_ids")] public List<string> RestoredIds { get; set; } = [];
+    [JsonPropertyName("failed_ids")] public List<string> FailedIds { get; set; } = [];
+    [JsonPropertyName("message")] public string Message { get; set; } = "";
+}
+
+public sealed class TrustedInstallerResult
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("action")] public string Action { get; set; } = "";
+    [JsonPropertyName("target")] public string Target { get; set; } = "";
+    [JsonPropertyName("elevated_as")] public string ElevatedAs { get; set; } = "";
+    [JsonPropertyName("exit_code")] public int ExitCode { get; set; }
+    [JsonPropertyName("output")] public string Output { get; set; } = "";
+    [JsonPropertyName("message")] public string Message { get; set; } = "";
 }
 
 public sealed class BaselineRecord
@@ -210,7 +250,7 @@ public sealed class OpResult
     [JsonPropertyName("message")] public string Message { get; set; } = "";
     [JsonPropertyName("restart_explorer")] public bool RestartExplorer { get; set; }
     [JsonPropertyName("requires_reboot")] public bool RequiresReboot { get; set; }
-    [JsonPropertyName("new_state")] public int NewState { get; set; }
+    [JsonPropertyName("new_state")] public int NewState { get; set; } = -1;
 }
 
 public sealed class BatchItemResult
@@ -232,10 +272,16 @@ public sealed class BatchResult
     [JsonPropertyName("message")] public string Message { get; set; } = "";
 }
 
-public sealed class SimpleResult
+public class SimpleResult
 {
     [JsonPropertyName("ok")] public bool Ok { get; set; }
     [JsonPropertyName("message")] public string Message { get; set; } = "";
+}
+
+public sealed class RevertAllResult : SimpleResult
+{
+    [JsonPropertyName("restart_explorer")] public bool RestartExplorer { get; set; }
+    [JsonPropertyName("requires_reboot")] public bool RequiresReboot { get; set; }
 }
 
 public sealed class RamOptimizeResult

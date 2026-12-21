@@ -1,0 +1,93 @@
+<UserControl x:Class="WinTweakStudio.Views.PluginTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{DynamicResource UiFont}"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <ScrollViewer Padding="0,0,8,0">
+        <StackPanel>
+            <!-- HEADER -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                        <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,2" Margin="0,0,8,0">
+                            <TextBlock x:Name="PluginBadgeText" Text=".MTP TAB" FontSize="9" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}"/>
+                        </Border>
+                        <TextBlock x:Name="PluginMetaText" Text="v1.0.0" FontSize="11" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="PluginTitleText" Text="Вкладка плагина" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PluginDescText" Text="" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button x:Name="DisableTabBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource GhostBtn}"
+                        Content="Скрыть вкладку"
+                        Padding="12,7"
+                        FontSize="11.5"
+                        VerticalAlignment="Top"
+                        Click="OnDisableTabClick"/>
+            </Grid>
+
+            <!-- README / INTRO -->
+            <Border x:Name="ReadmeCard" Style="{StaticResource AppCard}" Margin="0,0,0,14" Visibility="Collapsed">
+                <TextBlock x:Name="ReadmeText" Text="" FontSize="12" LineHeight="18" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- ARCHIVE & AUDIO CONTROLS -->
+            <Border x:Name="ArchiveCard" Style="{StaticResource AppCard}" Margin="0,0,0,14" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Материалы и файлы плагина" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="ArchiveHintText"
+                               Text="Распакуй архив, изучи текстовые подсказки, послушай сигнал и проверь спектрограмму."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10"/>
+                    <WrapPanel>
+                        <Button x:Name="ExtractBtn" Style="{StaticResource GhostBtn}" Padding="12,6.5" FontSize="11.5" Margin="0,0,8,6" Click="OnExtractArchiveClick"/>
+                        <Button x:Name="PlayAudioBtn" Style="{StaticResource GhostBtn}" Padding="12,6.5" FontSize="11.5" Margin="0,0,8,6" Visibility="Collapsed" Click="OnPlayAudioClick"/>
+                        <Button x:Name="StopAudioBtn" Style="{StaticResource GhostBtn}" Padding="10,6.5" FontSize="11.5" Margin="0,0,8,6" Visibility="Collapsed" Click="OnStopAudioClick"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="ArchiveStatusText" Text="" FontSize="11" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- QUESTIONS / RIDDLES -->
+            <StackPanel x:Name="QuestionsPanel" Margin="0,0,0,10"/>
+
+            <!-- FINAL KEY VERIFICATION -->
+            <Border x:Name="FinalKeyCard"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource GlobalCornerRadius}"
+                    Padding="18,16"
+                    Margin="0,0,0,16"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="FinalKeyTitle" Text="Финальный ключ" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="FinalKeyHint"
+                               Text="Собери все части ключа через дефис (XXXX-XXXX-XXXX-XXXX) и введи сюда."
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="FinalKeyInput" Grid.Column="0" FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Margin="0,0,10,0" KeyDown="OnFinalKeyDown"/>
+                        <Button x:Name="FinalKeyBtn" Grid.Column="1" Style="{StaticResource PrimaryBtn}" Content="Проверить ключ" Padding="16,8" Click="OnSubmitFinalKeyClick"/>
+                    </Grid>
+                    <TextBlock x:Name="FinalKeyStatusText" Text="" FontSize="11.5" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

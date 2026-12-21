@@ -304,6 +304,12 @@ pub struct MemoryFile {
     pub workshop_seeded: bool,
     #[serde(default)]
     pub mini_apps: Vec<MiniAppConfig>,
+    #[serde(default)]
+    pub active_guard_tweaks: Vec<String>,
+    #[serde(default)]
+    pub auto_reapply_enabled: bool,
+    #[serde(default)]
+    pub latency_before: Option<crate::power_tools::LatencySnapshot>,
 }
 
 impl Default for MemoryFile {
@@ -323,7 +329,20 @@ impl Default for MemoryFile {
             mods: Vec::new(),
             workshop_seeded: false,
             mini_apps: Vec::new(),
+            active_guard_tweaks: Vec::new(),
+            auto_reapply_enabled: false,
+            latency_before: None,
         }
+    }
+}
+
+pub fn sync_guard_tweak(mem: &mut MemoryFile, tweak_id: &str, enable: bool) {
+    if enable {
+        if !mem.active_guard_tweaks.iter().any(|x| x == tweak_id) {
+            mem.active_guard_tweaks.push(tweak_id.to_string());
+        }
+    } else {
+        mem.active_guard_tweaks.retain(|x| x != tweak_id);
     }
 }
 

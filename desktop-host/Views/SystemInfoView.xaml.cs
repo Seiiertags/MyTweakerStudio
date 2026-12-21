@@ -1,6 +1,7 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using WinTweakStudio.Controls;
 using WinTweakStudio.Models;
 using WinTweakStudio.Services;
 
@@ -16,7 +17,22 @@ public partial class SystemInfoView : UserControl
         InitializeComponent();
         _state = state;
         Loc.LanguageChanged += () => { if (_details != null) Render(_details); };
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            if (Content is ScrollViewer sv && sv.Content is Panel rootPanel)
+            {
+                int d = 0;
+                foreach (var child in rootPanel.Children)
+                {
+                    if (child is FrameworkElement fe)
+                    {
+                        Anim.FadeSlideIn(fe, 10, Math.Min(d, 140));
+                        d += 25;
+                    }
+                }
+            }
+            await LoadAsync();
+        };
     }
 
     private async Task LoadAsync()
@@ -32,8 +48,8 @@ public partial class SystemInfoView : UserControl
 
         SysTitleText.Text = Loc.T("sys_title");
         SysSubText.Text = Loc.T("sys_sub");
-        CopyReportBtn.Content = Loc.T("sys_copy");
-        RefreshBtn.Content = Loc.T("sys_refresh");
+        AppIcons.SetButtonContent(CopyReportBtn, "IconCopy", Loc.T("sys_copy"), 13.5, 6);
+        AppIcons.SetButtonContent(RefreshBtn, "IconRefresh", Loc.T("sys_refresh"), 13.5, 6);
         KbHeaderText.Text = Loc.T("sys_kb_title");
 
         OsRowsPanel.Children.Clear();
@@ -125,7 +141,7 @@ public partial class SystemInfoView : UserControl
                 (d.MemoryValid || d.BaselinesCount == 0, "Целостность файла памяти (memory.mts)", d.MemoryValid ? "Файл памяти исправен и готов к откату в 1 клик." : "Будет автоматически создан при первом изменении параметров."),
                 (!d.SafeMode, "Режим загрузки Windows и хуки", d.SafeMode ? "Обнаружен Безопасный режим — нативные хуки остановлены, на рабочем столе создана папка восстановления." : "Обычная загрузка Windows — модули работают штатно."),
                 (d.Disks.All(x => x.FreeGb >= 5.0), "Свободное место на дисках", "Рекомендуется не менее 5 ГБ на системном диске для операций со службами и DISM."),
-                (true, "База знаний #1: Твик Проводника или панели задач не применился сразу", "Нажмите кнопку «⟳ Перезапустить Explorer» в верхней панели или перелогиньтесь."),
+                (true, "База знаний #1: Твик Проводника или панели задач не применился сразу", "Нажмите кнопку «Перезапустить Explorer» в верхней панели или перелогиньтесь."),
                 (true, "База знаний #2: Ошибка сборки C++ мода в Мастерской", "Для локальной компиляции .cpp нужен Visual Studio 2022 BuildTools (C++), либо импортируйте готовый x64 .dll файл."),
                 (true, "База знаний #3: Аварийный откат при сбое / Safe Mode", "Если Windows попадёт в Безопасный режим, MyTweakerStudio автоматически создаст на рабочем столе папку восстановления (.reg + .bat).")
             ];
@@ -138,8 +154,8 @@ public partial class SystemInfoView : UserControl
             row.SetResourceReference(Border.CornerRadiusProperty, "SmallCornerRadius");
 
             var dp = new DockPanel();
-            var glyph = new TextBlock { Text = ok ? "✓" : "!", FontWeight = FontWeights.Bold, FontSize = 13, Width = 22, VerticalAlignment = VerticalAlignment.Center };
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, ok ? "SuccessBrush" : "WarningBrush");
+            var glyph = AppIcons.Create(ok ? "IconCheck" : "IconWarning", 13.5, ok ? "SuccessBrush" : "WarningBrush", 1.8);
+            glyph.Margin = new Thickness(0, 0, 10, 0);
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold });
             var dTb = new TextBlock { Text = detail, FontSize = 11, TextWrapping = TextWrapping.Wrap };
@@ -199,5 +215,63 @@ public partial class SystemInfoView : UserControl
         foreach (var dk in d.Disks) sb.AppendLine($"Disk {dk.Drive} ({dk.Fs}): {dk.FreeGb:F1}/{dk.TotalGb:F1} GB free");
         Clipboard.SetText(sb.ToString());
         _state.Notify("Диагностический отчёт скопирован в буфер обмена");
+    }
+
+    private void OnTiPresetEdge(object sender, RoutedEventArgs e)
+    {
+        TiActionBox.SelectedIndex = 0;
+        TiTargetBox.Text = @"C:\Program Files (x86)\Microsoft\EdgeUpdate";
+    }
+
+    private void OnTiPresetXbox(object sender, RoutedEventArgs e)
+    {
+        TiActionBox.SelectedIndex = 1;
+        TiTargetBox.Text = "Microsoft.Xbox";
+    }
+
+    private void OnTiPresetOneDrive(object sender, RoutedEventArgs e)
+    {
+        TiActionBox.SelectedIndex = 0;
+        TiTargetBox.Text = @"C:\Windows\System32\OneDriveSetup.exe";
+    }
+
+    private void OnTiPresetFile(object sender, RoutedEventArgs e)
+    {
+        TiActionBox.SelectedIndex = 0;
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Выберите файл для удаления через TrustedInstaller" };
+        if (dlg.ShowDialog() == true) TiTargetBox.Text = dlg.FileName;
+    }
+
+    private async void OnRunTrustedInstaller(object sender, RoutedEventArgs e)
+    {
+        var action = (TiActionBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "delete_file";
+        var target = TiTargetBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            _state.Notify(Loc.T("Enter a target path, package, key, or service.", "Укажите путь, имя AppX, ветку реестра или службу."), true);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            Loc.T(
+                $"Run action \"{action}\" on:\n{target}\n\nusing NT SERVICE\\TrustedInstaller token?",
+                $"Выполнить действие «{action}» над:\n{target}\n\nот имени супер-админа NT SERVICE\\TrustedInstaller?"),
+            "TrustedInstaller Super-Admin",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        TiRunBtn.IsEnabled = false;
+        TiOutputBox.Text = Loc.T("Impersonating NT SERVICE\\TrustedInstaller...", "Выполнение с токеном TrustedInstaller...");
+        try
+        {
+            var res = await Task.Run(() => CoreBridge.RunTrustedInstaller(action, target));
+            TiOutputBox.Text = $"{res.ElevatedAs} | Exit={res.ExitCode}\n{res.Message}\n{res.Output}".Trim();
+            _state.Notify(res.Message, !res.Ok);
+        }
+        finally
+        {
+            TiRunBtn.IsEnabled = true;
+        }
     }
 }

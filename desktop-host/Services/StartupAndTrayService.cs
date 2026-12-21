@@ -10,6 +10,7 @@ public static class StartupService
     private const string TaskName = "MyTweakerStudio_Autostart";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string StateSubkey = @"Software\MyTweakerStudio";
+    public static event Action<bool>? AutostartChanged;
 
     public static bool IsAutostartEnabled()
     {
@@ -33,7 +34,6 @@ public static class StartupService
         {
             var exe = string.IsNullOrWhiteSpace(exePathOverride) ? Environment.ProcessPath : exePathOverride;
             using var cfg = Registry.CurrentUser.CreateSubKey(StateSubkey);
-            cfg?.SetValue("AutostartEnabled", enable ? 1 : 0, RegistryValueKind.DWord);
 
             if (enable)
             {
@@ -47,6 +47,8 @@ public static class StartupService
                 {
                     using var run = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
                     run?.DeleteValue("MyTweakerStudio", throwOnMissingValue: false);
+                    cfg?.SetValue("AutostartEnabled", 1, RegistryValueKind.DWord);
+                    AutostartChanged?.Invoke(true);
                     return (true, Loc.T("Autostart enabled via Windows Task Scheduler (background elevated launch).", "Автозапуск с Windows включён (тихий старт через Планировщик задач)."));
                 }
 
@@ -55,13 +57,22 @@ public static class StartupService
                 {
                     run?.SetValue("MyTweakerStudio", $"\"{exe}\" --autostart", RegistryValueKind.String);
                 }
+                cfg?.SetValue("AutostartEnabled", 1, RegistryValueKind.DWord);
+                AutostartChanged?.Invoke(true);
                 return (true, Loc.T("Autostart enabled via Windows Run registry.", "Автозапуск с Windows включён через реестр Run."));
             }
             else
             {
-                RunSchtasks($"/Delete /TN \"{TaskName}\" /F");
+                var (queryCode, _) = RunSchtasks($"/Query /TN \"{TaskName}\"");
+                if (queryCode == 0)
+                {
+                    var (deleteCode, output) = RunSchtasks($"/Delete /TN \"{TaskName}\" /F");
+                    if (deleteCode != 0) return (false, output);
+                }
                 using var run = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
                 run?.DeleteValue("MyTweakerStudio", throwOnMissingValue: false);
+                cfg?.SetValue("AutostartEnabled", 0, RegistryValueKind.DWord);
+                AutostartChanged?.Invoke(false);
                 return (true, Loc.T("Windows autostart disabled.", "Автозапуск с Windows отключён."));
             }
         }
@@ -84,8 +95,14 @@ public static class StartupService
             };
             using var p = Process.Start(psi);
             if (p == null) return (-1, "");
-            var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-            p.WaitForExit(5000);
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(5000))
+            {
+                p.Kill(entireProcessTree: true);
+                return (-1, Loc.T("Task Scheduler command timed out.", "Превышено время ожидания Планировщика задач."));
+            }
+            var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
             return (p.ExitCode, output);
         }
         catch
@@ -121,7 +138,7 @@ public sealed class TrayIconService : IDisposable
     public event Action? ReapplyRequested;
     public event Action? ExitRequested;
 
-    public TrayIconService(nint hwnd, string tooltip = "MyTweakerStudio 1.3.2")
+    public TrayIconService(nint hwnd, string tooltip = "MyTweakerStudio 1.4.0")
     {
         _hwnd = hwnd;
         EnsureIcon();
@@ -143,6 +160,15 @@ public sealed class TrayIconService : IDisposable
         catch { }
         if (_hIcon == nint.Zero)
             _hIcon = LoadIconW(nint.Zero, (nint)32512);
+    }
+
+    public void UpdateIcon(nint newHIcon, string? tooltip = null)
+    {
+        if (_hwnd == nint.Zero || newHIcon == nint.Zero) return;
+        if (_hIcon != nint.Zero && _hIcon != newHIcon)
+            DestroyIcon(_hIcon);
+        _hIcon = newHIcon;
+        Show(tooltip ?? "MyTweakerStudio 1.4.0");
     }
 
     public void Show(string tooltip)

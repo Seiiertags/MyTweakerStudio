@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using WinTweakStudio.Controls;
 using WinTweakStudio.Models;
 using WinTweakStudio.Services;
 
@@ -19,23 +20,85 @@ public partial class AutomationView : UserControl
     {
         InitializeComponent();
         _state = state;
-        _state.StateUpdated += Render;
-        Loc.LanguageChanged += Render;
-        Loaded += (_, _) => Render();
+        _state.StateUpdated += () => Render(animate: false);
+        Loc.LanguageChanged += () => Render(animate: false);
+        Loaded += (_, _) => Render(animate: true);
+        Unloaded += (_, _) => StopStepPulses();
     }
 
-    private void Render()
+    private void StopStepPulses()
     {
-        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(Render); return; }
+        Anim.StopPulse(Step1Badge);
+        Anim.StopPulse(Step2Badge);
+        Anim.StopPulse(Step3Badge);
+    }
+
+    private void Render(bool animate)
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => Render(animate)); return; }
+        if (!IsLoaded) return;
         TitleText.Text = Loc.T("auto_title");
         SubTitleText.Text = Loc.T("auto_sub");
-        ImportProfileBtn.Content = Loc.T("auto_import_prof");
-        ToggleBuilderBtn.Content = Loc.T("auto_new_prof");
-        BuildPresetCards();
-        BuildCustomCards();
+        PresetsSectionHeader.Text = Loc.T("Built-in Optimization Scenarios", "Готовые сценарии оптимизации");
+        CustomProfilesHeader.Text = Loc.T("My Profiles (from memory file)", "Мои профили (из файла памяти)");
+        AppIcons.SetButtonContent(ImportProfileBtn, "IconDownload", Loc.T("auto_import_prof"), 13.5, 6);
+        AppIcons.SetButtonContent(ToggleBuilderBtn, "IconPlus", Loc.T("auto_new_prof"), 13, 6);
+        AppIcons.SetButtonContent(AutoGuardVerifyBtn, "IconRefresh", Loc.T("Check & Restore", "Проверить и восстановить"), 13, 6);
+        AppIcons.SetCheckContent(AutoGuardEnableCheck, "IconShield",
+            Loc.T("Preset Guard: auto-verify and restore tweaks after Windows Updates and reboot",
+                  "Твики не слетают: автоматически проверять и возвращать пресет после обновлений Windows и перезагрузки"),
+            13.5, 6);
+        BuildPresetCards(animate);
+        BuildCustomCards(animate);
+        RefreshGuardBanner();
     }
 
-    private void BuildPresetCards()
+    private bool _syncingGuard;
+
+    private void RefreshGuardBanner()
+    {
+        if (AutoGuardEnableCheck == null) return;
+        _syncingGuard = true;
+        try
+        {
+            var mem = _state.Payload.Memory;
+            AutoGuardEnableCheck.IsChecked = mem.AutoReapplyEnabled;
+            AutoGuardDetailText.Text = mem.AutoReapplyEnabled
+                ? Loc.T($"Active guard: monitoring {mem.ActiveGuardTweaks.Count} tweaks (Windows logon autostart enabled).", $"Активна охрана {mem.ActiveGuardTweaks.Count} твиков (автозапуск при входе в Windows включён).")
+                : Loc.T($"Ready to guard {mem.ActiveGuardTweaks.Count} tweaks. Enable checkbox so updates never reset your setup.", $"В очереди защиты: {mem.ActiveGuardTweaks.Count} твиков. Включите галочку, чтобы обновления Windows не сбрасывали настройки.");
+        }
+        finally
+        {
+            _syncingGuard = false;
+        }
+    }
+
+    private async void OnAutoGuardToggle(object sender, RoutedEventArgs e)
+    {
+        if (_syncingGuard) return;
+        bool on = AutoGuardEnableCheck.IsChecked == true;
+        var res = await Task.Run(() => CoreBridge.SetAutoReapply(_state.MemoryPath, on));
+        if (on) _ = StartupService.SetWindowsAutostart(true);
+        await _state.ReloadAsync();
+        _state.Notify(res.Message, !res.Ok);
+    }
+
+    private async void OnVerifyGuardClick(object sender, RoutedEventArgs e)
+    {
+        AutoGuardVerifyBtn.IsEnabled = false;
+        try
+        {
+            var res = await Task.Run(() => CoreBridge.CheckAndReapplyGuard(_state.MemoryPath));
+            await _state.ReloadAsync();
+            _state.Notify(res.Message, !res.Ok);
+        }
+        finally
+        {
+            AutoGuardVerifyBtn.IsEnabled = true;
+        }
+    }
+
+    private void BuildPresetCards(bool animate)
     {
         PresetsPanel.Children.Clear();
         int idx = 0;
@@ -47,6 +110,7 @@ public partial class AutomationView : UserControl
             int alreadyOn = compatTweaks.Count(t => t.State == 1);
 
             var card = CreateScenarioCard(
+                preset.Id,
                 preset.Icon,
                 preset.Name,
                 preset.Subtitle,
@@ -56,18 +120,19 @@ public partial class AutomationView : UserControl
                 () => RunAutomationAsync(preset.Name, preset.TweakIds, false),
                 null);
 
-            Anim.FadeSlideIn(card, 12, idx * 35);
+            if (animate) Anim.FadeSlideIn(card, 12, idx * 35);
             idx++;
             PresetsPanel.Children.Add(card);
         }
     }
 
-    private void BuildCustomCards()
+    private void BuildCustomCards(bool animate)
     {
         CustomProfilesPanel.Children.Clear();
         var customs = _state.Payload.Memory.CustomProfiles;
         CustomProfilesHeader.Visibility = customs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        int idx = 0;
         foreach (var prof in customs)
         {
             var compatTweaks = _state.Payload.Tweaks
@@ -76,6 +141,7 @@ public partial class AutomationView : UserControl
             int alreadyOn = compatTweaks.Count(t => t.State == 1);
 
             var card = CreateScenarioCard(
+                prof.Id,
                 "★",
                 prof.Name,
                 prof.Description,
@@ -89,11 +155,14 @@ public partial class AutomationView : UserControl
                     await _state.ReloadAsync();
                     _state.Notify($"Профиль «{prof.Name}» удалён");
                 });
+            if (animate && idx < 16) Anim.FadeSlideIn(card, 10, Math.Min(idx * 25, 140));
+            idx++;
             CustomProfilesPanel.Children.Add(card);
         }
     }
 
     private Border CreateScenarioCard(
+        string id,
         string icon,
         string title,
         string subtitle,
@@ -117,26 +186,27 @@ public partial class AutomationView : UserControl
         var sp = new StackPanel();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
 
-        var iconBox = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 12, 0) };
+        var iconBox = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         iconBox.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
-        iconBox.Child = new TextBlock { Text = icon, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        iconBox.Child = AppIcons.Create(AppIcons.IconKeyForPreset(id, icon), 18, "AccentBrush", 1.7);
 
-        var countBadge = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 3), VerticalAlignment = VerticalAlignment.Center };
+        var countBadge = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         countBadge.SetResourceReference(Border.BackgroundProperty, "SuccessSoftBrush");
-        var countLbl = new TextBlock { Text = $"Включено {alreadyOn} / {total}", FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+        var countLbl = new TextBlock { Text = Loc.IsEnglish ? $"Active {alreadyOn} / {total}" : $"Включено {alreadyOn} / {total}", FontSize = 10.5, FontWeight = FontWeights.SemiBold };
         countLbl.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
         countBadge.Child = countLbl;
         DockPanel.SetDock(countBadge, Dock.Right);
 
         head.Children.Add(countBadge);
         head.Children.Add(iconBox);
-        head.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
 
         var sub = new TextBlock { Text = subtitle, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, MinHeight = 34, Margin = new Thickness(0, 0, 0, 14) };
         sub.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
 
         var actions = new DockPanel();
-        var runBtn = new Button { Content = Loc.IsEnglish ? "▶ Apply all" : "▶ Применить всё", Style = (Style)FindResource("PrimaryBtn"), Margin = new Thickness(0, 0, 8, 0) };
+        var runBtn = new Button { Style = (Style)FindResource("PrimaryBtn"), Margin = new Thickness(0, 0, 8, 0) };
+        AppIcons.SetButtonContent(runBtn, "IconPlay", Loc.IsEnglish ? "Apply all" : "Применить всё", 12, 6);
         runBtn.Click += async (_, _) => await onApply();
 
         var offBtn = new Button { Content = Loc.IsEnglish ? "Disable" : "Отключить набор", Style = (Style)FindResource("GhostBtn"), Margin = new Thickness(0, 0, 8, 0) };
@@ -147,7 +217,8 @@ public partial class AutomationView : UserControl
 
         if (onDelete != null)
         {
-            var expBtn = new Button { Content = "📤", ToolTip = Loc.T("auto_export_prof"), Style = (Style)FindResource("GhostBtn"), Padding = new Thickness(9, 6, 9, 6), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(4, 0, 0, 0) };
+            var expBtn = new Button { ToolTip = Loc.T("auto_export_prof"), Style = (Style)FindResource("GhostBtn"), Padding = new Thickness(10, 6, 10, 6), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(6, 0, 0, 0) };
+            AppIcons.SetButtonContent(expBtn, "IconUpload", Loc.IsEnglish ? "Export" : "Экспорт", 12, 5);
             DockPanel.SetDock(expBtn, Dock.Right);
             expBtn.Click += (_, _) => ExportProfileByName(title);
             actions.Children.Add(expBtn);
@@ -196,6 +267,7 @@ public partial class AutomationView : UserControl
             PipelineTitle.Text = $"{(enable ? "Применение" : "Отключение")} профиля: {name}";
             PipelineStageText.Text = "Этап 1/3 — Создание снимков исходных значений в memory.mts...";
             PipelinePctText.Text = "15%";
+            Anim.ResetProgress(PipelineBar, 0);
             Anim.AnimateProgress(PipelineBar, 15);
             HighlightStep(1);
             Anim.FadeSlideIn(PipelinePanel, 10);
@@ -230,9 +302,13 @@ public partial class AutomationView : UserControl
                 };
                 chip.SetResourceReference(Border.BackgroundProperty, item.Ok ? "SuccessSoftBrush" : "DangerSoftBrush");
                 chip.SetResourceReference(Border.BorderBrushProperty, item.Ok ? "SuccessBrush" : "DangerBrush");
-                var tb = new TextBlock { Text = $"{(item.Ok ? "✓" : "!")} {item.Name}", FontSize = 11 };
-                tb.SetResourceReference(TextBlock.ForegroundProperty, item.Ok ? "SuccessBrush" : "DangerBrush");
-                chip.Child = tb;
+                var row = AppIcons.MakeIconText(item.Ok ? "IconCheck" : "IconWarning", item.Name, 11.5, 6, item.Ok ? "SuccessBrush" : "DangerBrush");
+                if (row.Children[1] is TextBlock tb)
+                {
+                    tb.FontSize = 11;
+                    tb.SetResourceReference(TextBlock.ForegroundProperty, item.Ok ? "SuccessBrush" : "DangerBrush");
+                }
+                chip.Child = row;
                 Anim.FadeSlideIn(chip, 8, d);
                 d += 22;
                 PipelineItemsPanel.Children.Add(chip);
@@ -295,12 +371,12 @@ public partial class AutomationView : UserControl
             {
                 var cb = new CheckBox
                 {
-                    Content = $"★ {ct.Name}",
                     Width = 290,
                     Margin = new Thickness(0, 0, 10, 8),
                     FontSize = 11.5
                 };
                 cb.SetResourceReference(CheckBox.ForegroundProperty, "AccentBrush");
+                AppIcons.SetCheckContent(cb, "IconStar", ct.Name, 12, 5);
                 _builderChecks[ct.Id] = cb;
                 BuilderTweaksPanel.Children.Add(cb);
             }

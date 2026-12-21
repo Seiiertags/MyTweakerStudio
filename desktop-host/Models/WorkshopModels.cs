@@ -38,8 +38,8 @@ public sealed class SystemDetails
     [JsonPropertyName("ram_available_mb")] public ulong RamAvailableMb { get; set; }
     [JsonPropertyName("ram_used_percent")] public uint RamUsedPercent { get; set; }
     [JsonPropertyName("disks")] public List<DiskInfo> Disks { get; set; } = [];
-    [JsonPropertyName("app_version")] public string AppVersion { get; set; } = "1.3.0";
-    [JsonPropertyName("core_dll_version")] public string CoreDllVersion { get; set; } = "1.3.0";
+    [JsonPropertyName("app_version")] public string AppVersion { get; set; } = "1.4.0";
+    [JsonPropertyName("core_dll_version")] public string CoreDllVersion { get; set; } = "1.4.0";
     [JsonPropertyName("memory_path")] public string MemoryPath { get; set; } = "";
     [JsonPropertyName("memory_valid")] public bool MemoryValid { get; set; }
     [JsonPropertyName("memory_size_bytes")] public ulong MemorySizeBytes { get; set; }

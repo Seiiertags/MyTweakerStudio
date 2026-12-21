@@ -1,17 +1,27 @@
 #![cfg(windows)]
 
+mod auth;
 mod hook_engine;
 mod memory_file;
+mod memory_lock;
+mod native_mods;
+mod notif_styler;
+mod plugins_mtp;
+mod power_tools;
+#[cfg(test)]
+mod regression_tests;
 mod sysinfo;
 mod tweaks;
 mod win32;
+mod workshop;
 
 use memory_file::{
     capture_baseline_if_missing, capture_custom_ops_baseline, execute_custom_ops, load_memory,
     now_unix, push_history, read_custom_ops_state, restore_baseline_for_tweak,
-    restore_entries_only, save_memory_atomic, AppCustomization, CustomProfile, CustomTweak,
-    LocalAccount, MemoryFile, MiniAppConfig, WorkshopMod,
+    restore_entries_only, save_memory_atomic, sync_guard_tweak, AppCustomization, CustomProfile,
+    CustomTweak, LocalAccount, MemoryFile, MiniAppConfig, WorkshopMod,
 };
+use power_tools::{measure_latency, run_trusted_installer, LatencySnapshot};
 use serde::Serialize;
 use std::ffi::{CStr, CString};
 use std::fs;
@@ -19,7 +29,7 @@ use std::os::raw::c_char;
 use std::path::{Path, PathBuf};
 use tweaks::{
     execute_tweak_ops, find_tweak, is_side_effect_compatible, read_tweak_state, scan_all,
-    AutomationPreset, SideEffect, TweakDef, TweakSnapshot, PRESETS,
+    AutomationPreset, TweakDef, TweakSnapshot, PRESETS,
 };
 use win32::{
     get_memory_status, get_system_info, notify_shell_change, optimize_ram, restart_explorer,
@@ -121,6 +131,15 @@ fn err_json(msg: &str) -> *mut c_char {
     })
 }
 
+macro_rules! lock_memory {
+    () => {
+        match memory_lock::MemoryLock::acquire() {
+            Ok(lock) => lock,
+            Err(message) => return op_err(&message, -1),
+        }
+    };
+}
+
 fn op_err(msg: &str, new_state: i32) -> *mut c_char {
     to_cstr_json(&OpResult {
         ok: false,
@@ -175,6 +194,7 @@ pub unsafe extern "system" fn wts_get_ram_info() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn wts_get_dashboard_json(memory_path: *const c_char) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(p) => p,
         Err(e) => return err_json(&e),
@@ -216,24 +236,16 @@ pub unsafe extern "system" fn wts_get_dashboard_json(memory_path: *const c_char)
 }
 
 fn rollback_failed_new_baseline(mem: &mut MemoryFile, tweak: &TweakDef) {
-    let has_multi_or_side_effect_changes = tweak.ops.len() > 1
-        || (tweak.side_effect.is_some() && !tweak.ops.is_empty())
-        || matches!(
-            tweak.side_effect,
-            Some(
-                SideEffect::ServiceControl { .. }
-                    | SideEffect::ScheduledTask { .. }
-                    | SideEffect::TcpNoDelayAllNics
-            )
-        );
+    let has_multi_or_side_effect_changes = tweak.ops.len() > 1 || tweak.side_effect.is_some();
     if has_multi_or_side_effect_changes {
         let should_restore = mem
             .baselines
             .get(tweak.id)
-            .map(|r| !r.entries.is_empty() || !r.task_states.is_empty())
+            .map(|r| !r.entries.is_empty() || !r.task_states.is_empty() || !r.feature_states.is_empty() || r.side_effect_backup.is_some())
             .unwrap_or(false);
-        if should_restore {
-            let _ = restore_baseline_for_tweak(mem, tweak.id);
+        if should_restore && restore_baseline_for_tweak(mem, tweak.id).is_err() {
+            // A failed rollback must never discard the only recovery snapshot.
+            return;
         }
     }
     mem.baselines.remove(tweak.id);
@@ -245,6 +257,7 @@ pub unsafe extern "system" fn wts_apply_tweak(
     tweak_id: *const c_char,
     enable: i32,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return op_err(&e, -1),
@@ -272,6 +285,11 @@ pub unsafe extern "system" fn wts_apply_tweak(
             }
         };
 
+        if newly_captured {
+            if let Err(e) = save_memory_atomic(mem_path, &mem) {
+                return op_err(&format!("Cannot persist rollback snapshot; tweak was not applied: {e}"), read_tweak_state(tweak));
+            }
+        }
         if let Err(e) = execute_tweak_ops(tweak, enable_bool) {
             if newly_captured {
                 rollback_failed_new_baseline(&mut mem, tweak);
@@ -285,6 +303,7 @@ pub unsafe extern "system" fn wts_apply_tweak(
         }
 
         notify_shell_change();
+        sync_guard_tweak(&mut mem, tweak.id, enable_bool);
         let label = if enable_bool { tweak.on_label } else { tweak.off_label };
         push_history(
             &mut mem,
@@ -323,14 +342,20 @@ pub unsafe extern "system" fn wts_apply_tweak(
                 );
             }
         };
+        if newly_captured {
+            if let Err(e) = save_memory_atomic(mem_path, &mem) {
+                return op_err(&format!("Cannot persist rollback snapshot; tweak was not applied: {e}"), read_custom_ops_state(&custom.ops));
+            }
+        }
         if let Err(e) = execute_custom_ops(&custom.ops, enable_bool) {
             if newly_captured {
+                let mut restored = true;
                 if custom.ops.len() > 1 {
                     if let Some(rec) = mem.baselines.get(&custom.id).cloned() {
-                        let _ = restore_entries_only(&rec.entries);
+                        restored = restore_entries_only(&rec.entries).is_ok();
                     }
                 }
-                mem.baselines.remove(&custom.id);
+                if restored { mem.baselines.remove(&custom.id); }
             }
             push_history(&mut mem, "error", &custom.id, &custom.name, &e, false);
             let mut msg = e;
@@ -340,6 +365,7 @@ pub unsafe extern "system" fn wts_apply_tweak(
             return op_err(&msg, read_custom_ops_state(&custom.ops));
         }
         notify_shell_change();
+        sync_guard_tweak(&mut mem, &custom.id, enable_bool);
         let st = read_custom_ops_state(&custom.ops);
         push_history(
             &mut mem,
@@ -377,6 +403,7 @@ pub unsafe extern "system" fn wts_apply_batch(
     enable: i32,
     profile_name: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let batch_err = |msg: String| {
         to_cstr_json(&BatchResult {
             ok: false,
@@ -458,9 +485,20 @@ pub unsafe extern "system" fn wts_apply_batch(
             }
         };
 
+        if newly_captured {
+            if let Err(e) = save_memory_atomic(mem_path, &mem) {
+                failed += 1;
+                // Remove the uncommitted snapshot so a later duplicate ID cannot bypass persistence.
+                mem.baselines.remove(tweak.id);
+                items.push(BatchItemResult { id: id.clone(), name: tweak.name.to_string(), ok: false,
+                    message: format!("Cannot persist rollback snapshot; tweak was not applied: {e}") });
+                continue;
+            }
+        }
         match execute_tweak_ops(tweak, enable_bool) {
             Ok(()) => {
                 applied += 1;
+                sync_guard_tweak(&mut mem, tweak.id, enable_bool);
                 if tweak.restart_explorer {
                     need_explorer = true;
                 }
@@ -528,6 +566,7 @@ pub unsafe extern "system" fn wts_revert_tweak(
     memory_path: *const c_char,
     tweak_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return op_err(&e, -1),
@@ -553,6 +592,7 @@ pub unsafe extern "system" fn wts_revert_tweak(
         .unwrap_or(false);
     match restore_baseline_for_tweak(&mut mem, &id) {
         Ok(msg) => {
+            sync_guard_tweak(&mut mem, &id, false);
             notify_shell_change();
             let t = find_tweak(&id);
             let new_state = current_state_for_id(&mem, &id);
@@ -584,6 +624,7 @@ pub unsafe extern "system" fn wts_revert_tweak(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn wts_revert_all(memory_path: *const c_char) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let revert_err = |msg: String| {
         to_cstr_json(&RevertAllResult {
             ok: false,
@@ -648,6 +689,9 @@ pub unsafe extern "system" fn wts_revert_all(memory_path: *const c_char) -> *mut
     }
     let mut ok = failed == 0;
     let mut message = format!("Откат из файла памяти: восстановлено {restored}, ошибок {failed}");
+    if failed == 0 {
+        mem.active_guard_tweaks.clear();
+    }
     if let Err(e) = save_memory_atomic(mem_path, &mem) {
         ok = false;
         message.push_str(&format!("; ошибка сохранения файла памяти: {e}"));
@@ -666,6 +710,7 @@ pub unsafe extern "system" fn wts_save_customization(
     memory_path: *const c_char,
     customization_json: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -698,6 +743,7 @@ pub unsafe extern "system" fn wts_save_custom_profile(
     memory_path: *const c_char,
     profile_json: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -734,6 +780,7 @@ pub unsafe extern "system" fn wts_delete_custom_profile(
     memory_path: *const c_char,
     profile_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -762,6 +809,7 @@ pub unsafe extern "system" fn wts_toggle_favorite(
     memory_path: *const c_char,
     tweak_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -791,6 +839,7 @@ pub unsafe extern "system" fn wts_toggle_favorite(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn wts_clear_history(memory_path: *const c_char) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -812,6 +861,7 @@ pub unsafe extern "system" fn wts_clear_history(memory_path: *const c_char) -> *
 
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn wts_optimize_ram(memory_path: *const c_char) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let res = optimize_ram();
     if let Ok(mem_path_str) = unsafe { read_cstr(memory_path) } {
         let mem_path = Path::new(&mem_path_str);
@@ -852,6 +902,7 @@ pub unsafe extern "system" fn wts_migrate_memory(
     old_path: *const c_char,
     new_path: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let old_s = match unsafe { read_cstr(old_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -881,6 +932,7 @@ pub unsafe extern "system" fn wts_save_account(
     account_json: *const c_char,
     activate: i32,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -924,6 +976,7 @@ pub unsafe extern "system" fn wts_set_active_account(
     memory_path: *const c_char,
     account_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -952,6 +1005,7 @@ pub unsafe extern "system" fn wts_save_custom_tweak(
     memory_path: *const c_char,
     tweak_json: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -991,6 +1045,7 @@ pub unsafe extern "system" fn wts_delete_custom_tweak(
     memory_path: *const c_char,
     tweak_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -1019,6 +1074,7 @@ pub unsafe extern "system" fn wts_save_mod(
     memory_path: *const c_char,
     mod_json: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -1059,6 +1115,7 @@ pub unsafe extern "system" fn wts_toggle_mod(
     mod_id: *const c_char,
     enable: i32,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return op_err(&e, -1),
@@ -1083,6 +1140,9 @@ pub unsafe extern "system" fn wts_toggle_mod(
         if enable_bool {
             if let Err(e) = capture_custom_ops_baseline(&mut mem, &item.id, &item.name, &item.ops) {
                 return op_err(&e, prev_state);
+            }
+            if let Err(e) = save_memory_atomic(mem_path, &mem) {
+                return op_err(&format!("Cannot persist rollback snapshot; mod was not applied: {e}"), prev_state);
             }
             if let Err(e) = execute_custom_ops(&item.ops, true) {
                 if !item.ops.is_empty() && mem.baselines.contains_key(&item.id) {
@@ -1189,6 +1249,7 @@ pub unsafe extern "system" fn wts_delete_mod(
     memory_path: *const c_char,
     mod_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -1327,6 +1388,7 @@ pub unsafe extern "system" fn wts_save_mini_app(
     memory_path: *const c_char,
     mini_app_json: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -1366,6 +1428,7 @@ pub unsafe extern "system" fn wts_delete_mini_app(
     memory_path: *const c_char,
     app_id: *const c_char,
 ) -> *mut c_char {
+    let _memory_lock = lock_memory!();
     let mem_path_str = match unsafe { read_cstr(memory_path) } {
         Ok(v) => v,
         Err(e) => return err_json(&e),
@@ -1549,6 +1612,638 @@ pub unsafe extern "system" fn wts_check_and_prepare_recovery(
     ))
 }
 
+#[derive(Serialize)]
+struct ReapplyGuardResult {
+    ok: bool,
+    checked_count: usize,
+    drifted_ids: Vec<String>,
+    restored_ids: Vec<String>,
+    failed_ids: Vec<String>,
+    message: String,
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_measure_latency() -> *mut c_char {
+    to_cstr_json(&measure_latency())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_save_latency_before(
+    memory_path: *const c_char,
+    snapshot_json: *const c_char,
+) -> *mut c_char {
+    let _memory_lock = lock_memory!();
+    let mem_path_str = match unsafe { read_cstr(memory_path) } {
+        Ok(v) => v,
+        Err(e) => return err_json(&e),
+    };
+    let snap_raw = match unsafe { read_cstr(snapshot_json) } {
+        Ok(v) => v,
+        Err(e) => return err_json(&e),
+    };
+    let snap: LatencySnapshot = match serde_json::from_str(&snap_raw) {
+        Ok(s) => s,
+        Err(e) => return err_json(&format!("Некорректный JSON замера: {e}")),
+    };
+    let mem_path = Path::new(&mem_path_str);
+    let mut mem = match load_memory(mem_path) {
+        Ok(m) => m,
+        Err(e) => return err_json(&e),
+    };
+    mem.latency_before = Some(snap);
+    match save_memory_atomic(mem_path, &mem) {
+        Ok(()) => to_cstr_json(&SimpleResult {
+            ok: true,
+            message: "Базовый замер задержек (До) сохранён".to_string(),
+        }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_set_auto_reapply(
+    memory_path: *const c_char,
+    enabled: i32,
+) -> *mut c_char {
+    let _memory_lock = lock_memory!();
+    let mem_path_str = match unsafe { read_cstr(memory_path) } {
+        Ok(v) => v,
+        Err(e) => return err_json(&e),
+    };
+    let mem_path = Path::new(&mem_path_str);
+    let mut mem = match load_memory(mem_path) {
+        Ok(m) => m,
+        Err(e) => return err_json(&e),
+    };
+    mem.auto_reapply_enabled = enabled != 0;
+    if mem.auto_reapply_enabled && mem.active_guard_tweaks.is_empty() {
+        // Seed active_guard_tweaks from currently active tweaks that have baselines
+        let is_win11 = get_system_info().is_windows_11;
+        for id in mem.baselines.keys() {
+            if let Some(t) = find_tweak(id) {
+                if t.os.matches(is_win11) && read_tweak_state(t) == 1 {
+                    mem.active_guard_tweaks.push(id.clone());
+                }
+            } else if let Some(ct) = mem.custom_tweaks.iter().find(|c| c.id == *id) {
+                if read_custom_ops_state(&ct.ops) == 1 {
+                    mem.active_guard_tweaks.push(id.clone());
+                }
+            }
+        }
+    }
+    match save_memory_atomic(mem_path, &mem) {
+        Ok(()) => to_cstr_json(&SimpleResult {
+            ok: true,
+            message: if mem.auto_reapply_enabled {
+                format!("Защита пресета включена (под охраной: {} твиков)", mem.active_guard_tweaks.len())
+            } else {
+                "Авто-восстановление твиков выключено".to_string()
+            },
+        }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_check_and_reapply_guard(memory_path: *const c_char) -> *mut c_char {
+    let _memory_lock = lock_memory!();
+    let guard_err = |msg: String| {
+        to_cstr_json(&ReapplyGuardResult {
+            ok: false,
+            checked_count: 0,
+            drifted_ids: Vec::new(),
+            restored_ids: Vec::new(),
+            failed_ids: Vec::new(),
+            message: msg,
+        })
+    };
+
+    let mem_path_str = match unsafe { read_cstr(memory_path) } {
+        Ok(v) => v,
+        Err(e) => return guard_err(e),
+    };
+    let mem_path = Path::new(&mem_path_str);
+    let mut mem = match load_memory(mem_path) {
+        Ok(m) => m,
+        Err(e) => return guard_err(e),
+    };
+
+    let ids = mem.active_guard_tweaks.clone();
+    let is_win11 = get_system_info().is_windows_11;
+    let mut drifted = Vec::new();
+    let mut restored = Vec::new();
+    let mut failed = Vec::new();
+
+    for id in &ids {
+        if let Some(t) = find_tweak(id) {
+            if !t.os.matches(is_win11) || !is_side_effect_compatible(t.side_effect) {
+                continue;
+            }
+            if read_tweak_state(t) == 0 {
+                drifted.push(id.clone());
+                match execute_tweak_ops(t, true) {
+                    Ok(()) => restored.push(id.clone()),
+                    Err(_) => failed.push(id.clone()),
+                }
+            }
+        } else if let Some(ct) = mem.custom_tweaks.iter().find(|c| c.id == *id).cloned() {
+            if read_custom_ops_state(&ct.ops) == 0 {
+                drifted.push(id.clone());
+                match execute_custom_ops(&ct.ops, true) {
+                    Ok(()) => restored.push(id.clone()),
+                    Err(_) => failed.push(id.clone()),
+                }
+            }
+        }
+    }
+
+    if !restored.is_empty() {
+        notify_shell_change();
+        push_history(
+            &mut mem,
+            "auto_reapply",
+            "guard",
+            "Авто-восстановление пресета",
+            &format!("Обнаружен сброс: {}, возвращено: {}", drifted.len(), restored.len()),
+            failed.is_empty(),
+        );
+        let _ = save_memory_atomic(mem_path, &mem);
+    }
+
+    let message = if drifted.is_empty() {
+        format!("Все {} защищённых твиков на месте (сбросов нет)", ids.len())
+    } else {
+        format!(
+            "Обнаружен сброс Windows ({}); автоматически восстановлено: {}, ошибок: {}",
+            drifted.len(),
+            restored.len(),
+            failed.len()
+        )
+    };
+
+    to_cstr_json(&ReapplyGuardResult {
+        ok: failed.is_empty(),
+        checked_count: ids.len(),
+        drifted_ids: drifted,
+        restored_ids: restored,
+        failed_ids: failed,
+        message,
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_run_trusted_installer(
+    action: *const c_char,
+    target: *const c_char,
+) -> *mut c_char {
+    let act = unsafe { read_cstr(action) }.unwrap_or_default();
+    let tgt = unsafe { read_cstr(target) }.unwrap_or_default();
+    to_cstr_json(&run_trusted_installer(&act, &tgt))
+}
+
+// =========================================================================
+// Auth & Hashing
+// =========================================================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_hash_password(raw: *const c_char) -> *mut c_char {
+    let raw_str = unsafe { read_cstr(raw) }.unwrap_or_default();
+    to_cstr_json(&auth::hash_password(&raw_str))
+}
+
+// =========================================================================
+// Native Mod Parsing / YAML / Compile Orchestration
+// =========================================================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_parse_windhawk_header(source: *const c_char) -> *mut c_char {
+    let src = unsafe { read_cstr(source) }.unwrap_or_default();
+    to_cstr_json(&native_mods::parse_windhawk_header(&src))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_parse_yaml_settings(yaml: *const c_char) -> *mut c_char {
+    let y = unsafe { read_cstr(yaml) }.unwrap_or_default();
+    to_cstr_json(&native_mods::parse_yaml_settings(&y))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_is_managed_dll_path(path: *const c_char) -> i32 {
+    let p = unsafe { read_cstr(path) }.unwrap_or_default();
+    if native_mods::is_managed_dll_path(&p) { 1 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_compile_mod_source(
+    mod_id: *const c_char,
+    source_code: *const c_char,
+    compiler_opts: *const c_char,
+) -> *mut c_char {
+    let id = unsafe { read_cstr(mod_id) }.unwrap_or_default();
+    let src = unsafe { read_cstr(source_code) }.unwrap_or_default();
+    let opts = unsafe { read_cstr(compiler_opts) }.unwrap_or_default();
+    to_cstr_json(&native_mods::compile_mod_source(&id, &src, &opts))
+}
+
+// =========================================================================
+// Notification Center Styler
+// =========================================================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_get_presets() -> *mut c_char {
+    to_cstr_json(&notif_styler::PRESETS)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_get_dll_path() -> *mut c_char {
+    to_cstr_json(&notif_styler::get_installed_dll_path().to_string_lossy().to_string())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_load_config() -> *mut c_char {
+    to_cstr_json(&notif_styler::load_config())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_save_config(cfg_json: *const c_char) -> *mut c_char {
+    let raw = match unsafe { read_cstr(cfg_json) } {
+        Ok(v) => v,
+        Err(e) => return err_json(&e),
+    };
+    let cfg: notif_styler::NotificationStylerSettings = match serde_json::from_str(&raw) {
+        Ok(c) => c,
+        Err(e) => return err_json(&format!("Invalid config JSON: {e}")),
+    };
+    match notif_styler::save_config(&cfg) {
+        Ok(()) => to_cstr_json(&SimpleResult {
+            ok: true,
+            message: "Saved.".to_string(),
+        }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_is_reg_enabled() -> i32 {
+    if notif_styler::is_registry_flag_enabled() { 1 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_apply_now(
+    cfg_json: *const c_char,
+    force_reattach: i32,
+) -> *mut c_char {
+    let raw = unsafe { read_cstr(cfg_json) }.unwrap_or_default();
+    let cfg: notif_styler::NotificationStylerSettings = match serde_json::from_str(&raw) {
+        Ok(c) => c,
+        Err(e) => {
+            return to_cstr_json(&hook_engine::AttachResult {
+                ok: false,
+                message: format!("Invalid config JSON: {e}"),
+                attached_pids: Vec::new(),
+                skipped: Vec::new(),
+                errors: vec![e.to_string()],
+            });
+        }
+    };
+    to_cstr_json(&notif_styler::apply_now(&cfg, force_reattach != 0))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_detach() {
+    notif_styler::detach();
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_disable_and_persist() {
+    notif_styler::disable_and_persist();
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_prepare_dll(src_path: *const c_char) -> *mut c_char {
+    let src = unsafe { read_cstr(src_path) }.unwrap_or_default();
+    let opt = if src.trim().is_empty() {
+        None
+    } else {
+        Some(Path::new(src.trim()))
+    };
+    match notif_styler::ensure_dll_ready(opt) {
+        Ok(p) => to_cstr_json(&SimpleResult {
+            ok: true,
+            message: p.to_string_lossy().to_string(),
+        }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_notif_watch_shell(memory_path: *const c_char) -> i32 {
+    let mp = unsafe { read_cstr(memory_path) }.unwrap_or_default();
+    let mem = if mp.trim().is_empty() {
+        None
+    } else {
+        load_memory(Path::new(mp.trim())).ok()
+    };
+    if notif_styler::check_and_attach_new_shell_processes(mem.as_ref()) { 1 } else { 0 }
+}
+
+// =========================================================================
+// Workshop Templates, Package Security & Mini-Apps
+// =========================================================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_inspect_package_security(file_path: *const c_char) -> *mut c_char {
+    let fp = unsafe { read_cstr(file_path) }.unwrap_or_default();
+    to_cstr_json(&workshop::inspect_package_security(&fp))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_get_workshop_templates() -> *mut c_char {
+    to_cstr_json(&workshop::get_builtin_templates())
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mini_app_start(cfg_json: *const c_char) -> *mut c_char {
+    let raw = unsafe { read_cstr(cfg_json) }.unwrap_or_default();
+    let cfg: MiniAppConfig = match serde_json::from_str(&raw) {
+        Ok(c) => c,
+        Err(e) => {
+            return to_cstr_json(&workshop::MiniAppOpResult {
+                ok: false,
+                message: format!("Invalid MiniApp JSON: {e}"),
+                pid: None,
+            });
+        }
+    };
+    to_cstr_json(&workshop::mini_app_start(&cfg))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mini_app_stop(app_id: *const c_char) -> *mut c_char {
+    let id = unsafe { read_cstr(app_id) }.unwrap_or_default();
+    to_cstr_json(&workshop::mini_app_stop(&id))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mini_app_stop_all() {
+    workshop::mini_app_stop_all();
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mini_app_status(app_id: *const c_char) -> *mut c_char {
+    let id = unsafe { read_cstr(app_id) }.unwrap_or_default();
+    to_cstr_json(&workshop::mini_app_status(&id))
+}
+
+// =========================================================================
+// Signed .mtp Plugins & Author Keys
+// =========================================================================
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_get_key_status(
+    key_dir: *const c_char,
+    official_override: *const c_char,
+) -> *mut c_char {
+    let kd = unsafe { read_cstr(key_dir) }.ok();
+    let ov = unsafe { read_cstr(official_override) }.ok();
+    to_cstr_json(&plugins_mtp::get_key_status(kd.as_deref(), ov.as_deref()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_fingerprint(spki_b64: *const c_char) -> *mut c_char {
+    let s = unsafe { read_cstr(spki_b64) }.unwrap_or_default();
+    to_cstr_json(&plugins_mtp::compute_public_key_fingerprint(&s))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_generate_keypair(
+    key_dir: *const c_char,
+    overwrite: i32,
+) -> *mut c_char {
+    let kd = unsafe { read_cstr(key_dir) }.ok();
+    to_cstr_json(&plugins_mtp::generate_developer_key_pair(
+        kd.as_deref(),
+        overwrite != 0,
+    ))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_export_backup(
+    out_path: *const c_char,
+    password: *const c_char,
+    key_dir: *const c_char,
+) -> *mut c_char {
+    let out = unsafe { read_cstr(out_path) }.unwrap_or_default();
+    let pwd = unsafe { read_cstr(password) }.unwrap_or_default();
+    let kd = unsafe { read_cstr(key_dir) }.ok();
+    match plugins_mtp::export_encrypted_key_backup(&out, &pwd, kd.as_deref()) {
+        Ok(fp) => to_cstr_json(&SimpleResult { ok: true, message: fp }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_import_backup(
+    mtkey_path: *const c_char,
+    password: *const c_char,
+    key_dir: *const c_char,
+) -> *mut c_char {
+    let path = unsafe { read_cstr(mtkey_path) }.unwrap_or_default();
+    let pwd = unsafe { read_cstr(password) }.unwrap_or_default();
+    let kd = unsafe { read_cstr(key_dir) }.ok();
+    match plugins_mtp::import_encrypted_key_backup(&path, &pwd, kd.as_deref()) {
+        Ok(fp) => to_cstr_json(&SimpleResult { ok: true, message: fp }),
+        Err(e) => err_json(&e),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_create_signed_package(
+    req_json: *const c_char,
+) -> *mut c_char {
+    #[derive(serde::Deserialize)]
+    struct CreateReq {
+        name: String,
+        version: String,
+        author: String,
+        description: String,
+        changelog: String,
+        id: Option<String>,
+        key_dir: Option<String>,
+        min_app_version: Option<String>,
+        payload: plugins_mtp::MtpPluginPayload,
+    }
+    #[derive(Serialize)]
+    struct CreateRes {
+        ok: bool,
+        message: String,
+        package: Option<plugins_mtp::MtpPluginPackage>,
+    }
+    let raw = match unsafe { read_cstr(req_json) } {
+        Ok(v) => v,
+        Err(e) => {
+            return to_cstr_json(&CreateRes {
+                ok: false,
+                message: e,
+                package: None,
+            });
+        }
+    };
+    let req: CreateReq = match serde_json::from_str(&raw) {
+        Ok(r) => r,
+        Err(e) => {
+            return to_cstr_json(&CreateRes {
+                ok: false,
+                message: format!("Invalid package request JSON: {e}"),
+                package: None,
+            });
+        }
+    };
+    match plugins_mtp::create_signed_package(
+        &req.name,
+        &req.version,
+        &req.author,
+        &req.description,
+        req.payload,
+        &req.changelog,
+        req.id.as_deref(),
+        req.key_dir.as_deref(),
+        req.min_app_version.as_deref(),
+    ) {
+        Ok(pkg) => to_cstr_json(&CreateRes {
+            ok: true,
+            message: "Signed.".to_string(),
+            package: Some(pkg),
+        }),
+        Err(e) => to_cstr_json(&CreateRes {
+            ok: false,
+            message: e,
+            package: None,
+        }),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_verify_file(
+    path: *const c_char,
+    official_override: *const c_char,
+    lang: *const c_char,
+) -> *mut c_char {
+    let p = unsafe { read_cstr(path) }.unwrap_or_default();
+    let ov = unsafe { read_cstr(official_override) }.ok();
+    let l = unsafe { read_cstr(lang) }.unwrap_or_else(|_| "ru".to_string());
+    to_cstr_json(&plugins_mtp::verify_file(&p, ov.as_deref(), &l))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_verify_package(
+    pkg_json: *const c_char,
+    official_override: *const c_char,
+    lang: *const c_char,
+) -> *mut c_char {
+    let raw = unsafe { read_cstr(pkg_json) }.unwrap_or_default();
+    let ov = unsafe { read_cstr(official_override) }.ok();
+    let l = unsafe { read_cstr(lang) }.unwrap_or_else(|_| "ru".to_string());
+    let pkg: plugins_mtp::MtpPluginPackage = match serde_json::from_str(&raw) {
+        Ok(p) => p,
+        Err(e) => {
+            return to_cstr_json(&plugins_mtp::MtpVerificationResult {
+                status: plugins_mtp::MtpSignatureStatus::Tampered,
+                is_signature_mathematically_valid: false,
+                is_official_author: false,
+                is_safe_to_install: false,
+                signer_fingerprint: String::new(),
+                official_fingerprint: plugins_mtp::compute_public_key_fingerprint(
+                    ov.as_deref().unwrap_or(plugins_mtp::EMBEDDED_OFFICIAL_PUBLIC_KEY_B64),
+                ),
+                headline: "Failed to parse .mtp package".to_string(),
+                details: e.to_string(),
+                package: None,
+            });
+        }
+    };
+    to_cstr_json(&plugins_mtp::verify_package(&pkg, ov.as_deref(), &l))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_audit_security(
+    pkg_json: *const c_char,
+    official_override: *const c_char,
+    lang: *const c_char,
+) -> *mut c_char {
+    let raw = unsafe { read_cstr(pkg_json) }.unwrap_or_default();
+    let ov = unsafe { read_cstr(official_override) }.ok();
+    let l = unsafe { read_cstr(lang) }.unwrap_or_else(|_| "ru".to_string());
+    let pkg: plugins_mtp::MtpPluginPackage = serde_json::from_str(&raw).unwrap_or_default();
+    to_cstr_json(&plugins_mtp::audit_package_security(&pkg, None, ov.as_deref(), &l))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_install_package(
+    memory_path: *const c_char,
+    pkg_json: *const c_char,
+    allow_third_party: i32,
+    official_override: *const c_char,
+    allow_system_changes: i32,
+    lang: *const c_char,
+) -> *mut c_char {
+    let mp = unsafe { read_cstr(memory_path) }.unwrap_or_default();
+    let raw = unsafe { read_cstr(pkg_json) }.unwrap_or_default();
+    let ov = unsafe { read_cstr(official_override) }.ok();
+    let l = unsafe { read_cstr(lang) }.unwrap_or_else(|_| "ru".to_string());
+    let pkg: plugins_mtp::MtpPluginPackage = match serde_json::from_str(&raw) {
+        Ok(p) => p,
+        Err(e) => {
+            return to_cstr_json(&plugins_mtp::MtpInstallResult {
+                ok: false,
+                data_installed: false,
+                message: format!("Invalid package JSON: {e}"),
+                installed_tweaks: 0,
+                installed_mods: 0,
+                installed_profiles: 0,
+                installed_mini_apps: 0,
+                verification: None,
+            });
+        }
+    };
+    let _lock = lock_memory!();
+    to_cstr_json(&plugins_mtp::install_package_data_only(
+        Path::new(&mp),
+        &pkg,
+        allow_third_party != 0,
+        ov.as_deref(),
+        allow_system_changes != 0,
+        &l,
+    ))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_register_assoc(exe_path: *const c_char) -> i32 {
+    let p = unsafe { read_cstr(exe_path) }.unwrap_or_default();
+    if plugins_mtp::register_mtp_file_association(&p) { 1 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_is_assoc_registered() -> i32 {
+    if plugins_mtp::is_mtp_file_association_registered() { 1 } else { 0 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_compare_semver(
+    a: *const c_char,
+    b: *const c_char,
+) -> i32 {
+    let sa = unsafe { read_cstr(a) }.unwrap_or_default();
+    let sb = unsafe { read_cstr(b) }.unwrap_or_default();
+    plugins_mtp::compare_semver(&sa, &sb).unwrap_or(-999)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn wts_mtp_is_safe_id(id: *const c_char) -> i32 {
+    let s = unsafe { read_cstr(id) }.unwrap_or_default();
+    if plugins_mtp::is_safe_identifier(&s) { 1 } else { 0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1560,7 +2255,7 @@ mod tests {
     use crate::tweaks::{
         apply_nic_nodelay, enumerate_active_nic_paths, parse_dism_feature_state,
         parse_task_xml_enabled, read_nic_nodelay_state, Category, Hive, OsTarget, RegAction,
-        RegOp, RegVal, RiskLevel, TweakDef, TWEAKS,
+        RegOp, RegVal, RiskLevel, SideEffect, TweakDef, TWEAKS,
     };
     use crate::win32::{
         extract_guid, reg_create_key, reg_delete_tree, reg_key_exists, reg_read, reg_read_u32,
@@ -2414,8 +3109,8 @@ mod tests {
         let c_valid = CString::new(valid.to_str().unwrap()).unwrap();
         let details = unsafe { take_ffi_json(wts_get_system_details(c_valid.as_ptr())) };
         assert_eq!(details["ok"], true);
-        assert_eq!(details["app_version"], "1.3.0");
-        assert_eq!(details["core_dll_version"], "1.3.0");
+        assert_eq!(details["app_version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(details["core_dll_version"], env!("CARGO_PKG_VERSION"));
         assert!(!details["os_name"].as_str().unwrap().is_empty());
         assert!(!details["os_build"].as_str().unwrap().is_empty());
         assert!(!details["os_arch"].as_str().unwrap().is_empty());
@@ -2964,5 +3659,70 @@ mod tests {
         let del_res = unsafe { take_ffi_json(wts_delete_mini_app(c_mem.as_ptr(), c_id.as_ptr())) };
         assert_eq!(del_res["ok"], true);
         assert!(load_memory(&mem_path).unwrap().mini_apps.is_empty());
+    }
+
+    #[test]
+    fn latency_benchmark_and_trusted_installer_guard_tests() {
+        let snap = measure_latency();
+        assert!(snap.ok);
+        assert!(snap.score >= 10 && snap.score <= 100);
+        assert!(snap.sleep_avg_ms > 0.0);
+        assert!(snap.timer_resolution_ms > 0.0);
+
+        // Critical OS paths/hives/services must be strictly blocked by guardrails
+        assert!(power_tools::is_critical_os_target("delete_file", r"C:\Windows\System32").is_some());
+        assert!(power_tools::is_critical_os_target("delete_file", r"C:\Windows\System32\ntoskrnl.exe").is_some());
+        assert!(power_tools::is_critical_os_target("delete_reg_key", r"HKLM\SYSTEM\CurrentControlSet").is_some());
+        assert!(power_tools::is_critical_os_target("disable_service", "TrustedInstaller").is_some());
+        assert!(power_tools::is_critical_os_target("delete_file", r"C:\Temp\some_bloat_folder").is_none());
+    }
+
+    #[test]
+    fn auto_reapply_drift_guard_restores_reverted_tweak_test() {
+        let dir = TempDirGuard::new("guard_reapply");
+        let mem_path = dir.path.join("memory.mts");
+        let c_mem = CString::new(mem_path.to_string_lossy().as_bytes()).unwrap();
+        let sub = format!("Software\\MyTweakerStudio_GuardTest_{}", std::process::id());
+
+        let custom = CustomTweak {
+            id: "guard.ct.1".to_string(),
+            author_id: "local".to_string(),
+            author_name: "Tester".to_string(),
+            name: "Guard Test Tweak".to_string(),
+            description: "Drift guard verification".to_string(),
+            category: "Performance".to_string(),
+            os: "All".to_string(),
+            ops: vec![memory_file::CustomRegistryOp {
+                hive: "HKCU".to_string(),
+                path: sub.clone(),
+                value_name: "FastFlag".to_string(),
+                value_type: "DWORD".to_string(),
+                on_value: "1".to_string(),
+                off_value: "0".to_string(),
+            }],
+            created_unix: 1,
+        };
+        let c_custom = CString::new(serde_json::to_string(&custom).unwrap()).unwrap();
+        let save_res = unsafe { take_ffi_json(wts_save_custom_tweak(c_mem.as_ptr(), c_custom.as_ptr())) };
+        assert_eq!(save_res["ok"], true);
+
+        let c_tid = CString::new("guard.ct.1").unwrap();
+        let apply_res = unsafe { take_ffi_json(wts_apply_tweak(c_mem.as_ptr(), c_tid.as_ptr(), 1)) };
+        assert_eq!(apply_res["ok"], true);
+        assert!(load_memory(&mem_path).unwrap().active_guard_tweaks.contains(&"guard.ct.1".to_string()));
+
+        // Simulate Windows Update overwriting the guarded value back to 0
+        crate::win32::reg_write(crate::win32::HKEY_CURRENT_USER, &sub, "FastFlag", crate::win32::REG_DWORD, &0u32.to_le_bytes()).unwrap();
+
+        let guard_res = unsafe { take_ffi_json(wts_check_and_reapply_guard(c_mem.as_ptr())) };
+        assert_eq!(guard_res["ok"], true);
+        assert_eq!(guard_res["checked_count"], 1);
+        assert_eq!(guard_res["restored_ids"][0], "guard.ct.1");
+        assert_eq!(
+            crate::win32::reg_read_u32(crate::win32::HKEY_CURRENT_USER, &sub, "FastFlag"),
+            Some(1)
+        );
+
+        let _ = crate::win32::reg_delete_tree(crate::win32::HKEY_CURRENT_USER, &sub);
     }
 }

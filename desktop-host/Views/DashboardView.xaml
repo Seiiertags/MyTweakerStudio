@@ -1,98 +1,177 @@
 <UserControl x:Class="WinTweakStudio.Views.DashboardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{DynamicResource UiFont}"
              UseLayoutRounding="True"
              SnapsToDevicePixels="True">
     <ScrollViewer Padding="0,0,8,0">
         <StackPanel>
-            <!-- HERO CARD -->
-            <Border Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource AccentBorderBrush}"
+            <!-- REFINED HERO CARD (calm surface, subtle 1px border inspired by Ритм.exe) -->
+            <Border x:Name="HeroCard"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="1"
                     CornerRadius="{DynamicResource GlobalCornerRadius}"
-                    Padding="28,24"
-                    Margin="0,0,0,18">
+                    Padding="28,22"
+                    Margin="0,0,0,16">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="210"/>
+                        <ColumnDefinition Width="180"/>
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
-                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="10,4" HorizontalAlignment="Left" Margin="0,0,0,12">
-                            <TextBlock x:Name="HeroBadgeText" Text="✦  MYTWEAKERSTUDIO 1.3.2  ·  C# + RUST" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                        <Border Background="{DynamicResource AccentSoftBrush}"
+                                CornerRadius="6"
+                                Padding="9,3.5"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,12">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource VecIcon}" Data="{StaticResource IconSpark}" Width="11" Height="11" Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="1.6" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="HeroBadgeText" Text="MYTWEAKERSTUDIO 1.4.0  ·  RUST + XAML" FontSize="9.5" FontWeight="SemiBold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </Border>
-                        <TextBlock x:Name="HeroHeading" FontSize="31" FontWeight="Bold" LineHeight="37">
+                        <TextBlock x:Name="HeroHeading" FontSize="29" FontWeight="Bold" LineHeight="35" Foreground="{DynamicResource TextPrimaryBrush}">
                             <Run x:Name="HeroTitle1Run" Text="Твой Windows."/>
                             <LineBreak/>
-                            <Run x:Name="HeroAccentRun" Text="Полный контроль." Foreground="{DynamicResource AccentBrush}"/>
+                            <Run x:Name="HeroAccentRun" Text="Полный контроль." Foreground="{DynamicResource AccentTextBrush}"/>
                         </TextBlock>
                         <TextBlock x:Name="HeroSubtitle"
-                                   Text="Нативное приложение с файлом памяти, 50+ твиками для вашей версии Windows, локальной мастерской модов и автоматизацией."
-                                   FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,20,18"/>
+                                   Text="Нативное приложение на Rust и XAML с файлом памяти, твиками для вашей версии Windows, локальной мастерской модов и автоматизацией."
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="560"
+                                   HorizontalAlignment="Left"
+                                   Margin="0,10,20,16"/>
 
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="DashTweaksBtn" Style="{StaticResource PrimaryBtn}" Content="Открыть твики  →" Click="OnGoTweaks" Margin="0,0,10,0"/>
-                            <Button x:Name="DashWorkshopBtn" Style="{StaticResource GhostBtn}" Content="🧩 Мастерская и Моды" Click="OnGoWorkshop" Margin="0,0,10,0"/>
-                            <Button x:Name="DashAutoBtn" Style="{StaticResource GhostBtn}" Content="⚡ Автоматизация" Click="OnGoAutomation" Margin="0,0,10,0"/>
-                            <Button x:Name="DashStyleBtn" Style="{StaticResource GhostBtn}" Content="🎨 Стиль UI" Click="OnGoCustom"/>
-                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="DashTweaksBtn" Style="{StaticResource PrimaryBtn}" Click="OnGoTweaks" Margin="0,0,8,4"/>
+                            <Button x:Name="DashWorkshopBtn" Style="{StaticResource GhostBtn}" Click="OnGoWorkshop" Margin="0,0,8,4"/>
+                            <Button x:Name="DashAutoBtn" Style="{StaticResource GhostBtn}" Click="OnGoAutomation" Margin="0,0,8,4"/>
+                            <Button x:Name="DashStyleBtn" Style="{StaticResource GhostBtn}" Click="OnGoCustom" Margin="0,0,0,4"/>
+                        </WrapPanel>
                     </StackPanel>
 
                     <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Ellipse x:Name="HeroAuraRing" Width="166" Height="166" Stroke="{DynamicResource AccentSoftBrush}" StrokeThickness="1.5"/>
-                        <Ellipse Width="122" Height="122" Stroke="{DynamicResource AccentBorderBrush}" StrokeThickness="1" Opacity="0.5"/>
-                        <Border Width="76" Height="76" CornerRadius="16" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1">
-                            <Image Source="pack://application:,,,/Assets/app.ico" Width="54" Height="54" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Ellipse x:Name="HeroAuraRing" Width="128" Height="128" Stroke="{DynamicResource AccentBorderBrush}" StrokeThickness="1" Opacity="0.22"/>
+                        <Border Width="88" Height="88" CornerRadius="22" Background="Transparent">
+                            <Image x:Name="HeroBrandImage" Source="pack://application:,,,/Assets/app.ico" Width="84" Height="84" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Border>
                     </Grid>
                 </Grid>
             </Border>
 
             <!-- METRICS ROW -->
-            <UniformGrid Columns="3" Margin="0,0,0,18">
-                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,12,0">
+            <UniformGrid Columns="3" Margin="0,0,0,16">
+                <Border x:Name="RamMetricCard" Style="{StaticResource AppCard}" Margin="0,0,12,0">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,8">
-                            <TextBlock Text="Оперативная память (RAM)" FontSize="12" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="RamPctText" DockPanel.Dock="Right" HorizontalAlignment="Right" Text="0%" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="RamCardTitleText" Text="Оперативная память (RAM)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock x:Name="RamPctText" DockPanel.Dock="Right" HorizontalAlignment="Right" Text="0%" FontSize="12" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}"/>
                         </DockPanel>
-                        <ProgressBar x:Name="RamBar" Height="7" Minimum="0" Maximum="100" Value="0" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource AccentBrush}" BorderThickness="0" Margin="0,0,0,10"/>
-                        <DockPanel>
-                            <TextBlock x:Name="RamDetailText" Text="—" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource GhostBtn}" Content="Очистить RAM" Padding="10,5" FontSize="11" HorizontalAlignment="Right" Click="OnQuickRamTrim"/>
-                        </DockPanel>
+                        <ProgressBar x:Name="RamBar" Height="6" Minimum="0" Maximum="100" Value="0" Background="{DynamicResource BgElevatedBrush}" Foreground="{DynamicResource AccentBrush}" BorderThickness="0" Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="RamDetailText" Grid.Column="0" Text="—" FontSize="11" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                            <Button x:Name="RamTrimBtn" Grid.Column="1" Style="{StaticResource GhostBtn}" Content="Очистить RAM" Padding="10,5" FontSize="11" VerticalAlignment="Center" Click="OnQuickRamTrim"/>
+                        </Grid>
                     </StackPanel>
                 </Border>
 
-                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16" Margin="0,0,12,0">
+                <Border x:Name="CatalogMetricCard" Style="{StaticResource AppCard}" Margin="0,0,12,0">
                     <StackPanel>
-                        <TextBlock Text="Каталог для вашей ОС" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="CatCardTitleText" Text="Каталог для вашей ОС" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock x:Name="CompatCountText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0"/>
-                            <TextBlock Text="доступных твиков" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="CompatCountText" Text="0" FontSize="26" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="CatAvailLabel" Text="доступных твиков" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
                         </StackPanel>
-                        <TextBlock x:Name="ActiveTweaksText" Text="Активно: 0" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock x:Name="ActiveTweaksText" Text="Активно: 0" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
-                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="18,16">
+                <Border x:Name="MemoryMetricCard" Style="{StaticResource AppCard}">
                     <StackPanel>
-                        <TextBlock Text="Файл памяти (memory.mts)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="MemCardTitleText" Text="Файл памяти (memory.mts)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock x:Name="BaselineCountText" Text="0" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
-                            <TextBlock Text="исходных снимков" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="BaselineCountText" Text="0" FontSize="26" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="MemSnapsLabel" Text="исходных снимков" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
                         </StackPanel>
-                        <DockPanel>
-                            <TextBlock x:Name="MemorySizeText" Text="0 КБ" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource GhostBtn}" Content="Память →" Padding="10,5" FontSize="11" HorizontalAlignment="Right" Click="OnGoMemory"/>
-                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="MemorySizeText" Grid.Column="0" Text="0 КБ" FontSize="11" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                            <Button x:Name="MemCardBtn" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="10,5" FontSize="11" VerticalAlignment="Center" Click="OnGoMemory"/>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
+            <!-- BENCHMARK BEFORE / AFTER + TWEAK DRIFT GUARD -->
+            <UniformGrid Columns="2" Margin="0,0,0,18">
+                <Border x:Name="BenchCard" Style="{StaticResource AppCard}" Margin="0,0,12,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Style="{StaticResource VecIcon}" Data="{StaticResource IconGauge}" Width="15" Height="15" Stroke="{DynamicResource AccentTextBrush}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="BenchHeaderText" Grid.Column="1" Text="Тест задержек «До / После»" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock x:Name="BenchScoreText" Text="— / 100" FontSize="22" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="BenchDeltaText" Text="Нажмите «Замер До», примените твики и запустите «Тест После»." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="250"/>
+                            </StackPanel>
+                            <TextBlock x:Name="BenchMetricsText" Text="Таймер · Sleep Jitter · Диспетчер CPU · Реестр" FontSize="11" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,12,0,0">
+                            <Button x:Name="BenchBeforeBtn" Style="{StaticResource GhostBtn}" Padding="11,5.5" FontSize="11" Margin="0,0,6,0" Click="OnMeasureBefore"/>
+                            <Button x:Name="BenchAfterBtn" Style="{StaticResource PrimaryBtn}" Padding="13,5.5" FontSize="11" Click="OnMeasureAfter"/>
+                        </WrapPanel>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="GuardCard" Style="{StaticResource AppCard}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Style="{StaticResource VecIcon}" Data="{StaticResource IconShield}" Width="15" Height="15" Stroke="{DynamicResource SuccessBrush}" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="GuardHeaderText" Grid.Column="1" Text="Защита пресета (Твики не слетают)" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel Grid.Row="1">
+                            <CheckBox x:Name="DashGuardCheck" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" Checked="OnDashGuardToggled" Unchecked="OnDashGuardToggled">
+                                <TextBlock x:Name="DashGuardCheckText" Text="Автоматически возвращать сброшенные Windows твики при входе и в фоне" TextWrapping="Wrap"/>
+                            </CheckBox>
+                            <TextBlock x:Name="GuardStatusText" Text="Настроили один раз — и забыли." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="GuardCheckNowBtn" Grid.Row="2" Style="{StaticResource GhostBtn}" Padding="11,5.5" FontSize="11" HorizontalAlignment="Right" Margin="0,12,0,0" Click="OnCheckGuardNow"/>
+                    </Grid>
+                </Border>
+            </UniformGrid>
+
             <!-- QUICK CATEGORIES -->
-            <TextBlock x:Name="QuickCatsHeader" Text="Категории твиков" FontSize="16" FontWeight="Bold" Margin="0,4,0,12"/>
+            <TextBlock x:Name="QuickCatsHeader" Text="Категории твиков" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,12"/>
             <UniformGrid x:Name="QuickCategoriesPanel" Columns="3" Margin="0,0,0,10"/>
         </StackPanel>
     </ScrollViewer>

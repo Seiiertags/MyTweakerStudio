@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using WinTweakStudio.Controls;
 using WinTweakStudio.Models;
 using WinTweakStudio.Services;
 
@@ -79,31 +80,35 @@ public partial class PluginInstallWindow : Window
             case MtpSignatureStatus.OfficialAuthor:
                 var authorLabel = string.IsNullOrWhiteSpace(v.Package?.Author) ? "Seiiertags" : v.Package!.Author;
                 OfficialAuthorBadge.Visibility = Visibility.Visible;
-                OfficialAuthorBadgeText.Text = $"✓ {authorLabel}";
+                OfficialAuthorBadgeText.Text = authorLabel;
+                SigHeadlineIcon.Data = TryGeometry("IconCheck");
+                SigHeadlineIcon.Stroke = TryBrush("SuccessBrush", "#5CDAA9");
                 SigHeadlineText.Text = Loc.T(
-                    $"✓ Official verified signature: {authorLabel}",
-                    $"✓ Официальная подпись {authorLabel} подтверждена");
+                    $"Official verified signature: {authorLabel}",
+                    $"Официальная подпись {authorLabel} подтверждена");
                 SigBannerBorder.Background = MakeOpaqueBlend("#122B24", "#122B24");
                 SigBannerBorder.BorderBrush = TryBrush("SuccessBrush", "#5CDAA9");
                 SigHeadlineText.Foreground = TryBrush("SuccessBrush", "#5CDAA9");
-                InstallBtn.Content = Loc.T("✓ Install Official Plugin", "✓ Установить официальный плагин");
+                AppIcons.SetButtonContent(InstallBtn, "IconCheck", Loc.T("Install Official Plugin", "Установить официальный плагин"), 13.5, 7);
                 InstallBtn.IsEnabled = true;
                 StatusFooterText.Text = Loc.T("Ready to install verified package.", "Готово к установке проверенного плагина.");
                 break;
 
             case MtpSignatureStatus.ThirdPartyValid:
                 OfficialAuthorBadge.Visibility = Visibility.Collapsed;
-                SigHeadlineText.Text = "⚠ " + v.Headline;
+                SigHeadlineIcon.Data = TryGeometry("IconWarning");
+                SigHeadlineIcon.Stroke = TryBrush("WarningBrush", "#F7C065");
+                SigHeadlineText.Text = v.Headline;
                 if (v.Package?.Author?.Contains("Seiiertags", StringComparison.OrdinalIgnoreCase) == true)
                 {
                     SigHeadlineText.Text = Loc.T(
-                        "⚠ Impersonation warning: signature is NOT from official Seiiertags key",
-                        "⚠ Осторожно: подпись НЕ принадлежит официальному ключу Seiiertags");
+                        "Impersonation warning: signature is NOT from official Seiiertags key",
+                        "Осторожно: подпись НЕ принадлежит официальному ключу Seiiertags");
                 }
                 SigBannerBorder.Background = MakeOpaqueBlend("#2C2214", "#2A2115");
                 SigBannerBorder.BorderBrush = TryBrush("WarningBrush", "#F7C065");
                 SigHeadlineText.Foreground = TryBrush("WarningBrush", "#F7C065");
-                InstallBtn.Content = Loc.T("⚠ Install Third-Party Plugin", "⚠ Установить сторонний плагин");
+                AppIcons.SetButtonContent(InstallBtn, "IconWarning", Loc.T("Install Third-Party Plugin", "Установить сторонний плагин"), 13.5, 7);
                 InstallBtn.IsEnabled = true;
                 StatusFooterText.Text = Loc.T("Verify you trust this author before installing.", "Убедитесь, что доверяете автору перед установкой.");
                 break;
@@ -111,14 +116,16 @@ public partial class PluginInstallWindow : Window
             case MtpSignatureStatus.UpdateRequired:
                 OfficialAuthorBadge.Visibility = v.IsOfficialAuthor ? Visibility.Visible : Visibility.Collapsed;
                 if (v.IsOfficialAuthor && !string.IsNullOrWhiteSpace(v.Package?.Author))
-                    OfficialAuthorBadgeText.Text = $"✓ {v.Package.Author}";
-                SigHeadlineText.Text = "⬆ " + v.Headline;
+                    OfficialAuthorBadgeText.Text = v.Package.Author;
+                SigHeadlineIcon.Data = TryGeometry("IconArrowUp");
+                SigHeadlineIcon.Stroke = TryBrush("WarningBrush", "#F7C065");
+                SigHeadlineText.Text = v.Headline;
                 SigBannerBorder.Background = MakeOpaqueBlend("#2C2214", "#2A2115");
                 SigBannerBorder.BorderBrush = TryBrush("WarningBrush", "#F7C065");
                 SigHeadlineText.Foreground = TryBrush("WarningBrush", "#F7C065");
-                InstallBtn.Content = Loc.T(
-                    $"⬆ Update to {v.Package?.MinAppVersion ?? "1.3.2"}+",
-                    $"⬆ Обновитесь до {v.Package?.MinAppVersion ?? "1.3.2"}+");
+                AppIcons.SetButtonContent(InstallBtn, "IconArrowUp", Loc.T(
+                    $"Update to {v.Package?.MinAppVersion ?? "1.3.2"}+",
+                    $"Обновитесь до {v.Package?.MinAppVersion ?? "1.3.2"}+"), 13.5, 7);
                 InstallBtn.IsEnabled = false;
                 StatusFooterText.Text = Loc.T(
                     "Please download the latest MyTweakerStudio release first.",
@@ -127,11 +134,13 @@ public partial class PluginInstallWindow : Window
 
             default:
                 OfficialAuthorBadge.Visibility = Visibility.Collapsed;
-                SigHeadlineText.Text = "⛔ " + v.Headline;
+                SigHeadlineIcon.Data = TryGeometry("IconBan");
+                SigHeadlineIcon.Stroke = TryBrush("DangerBrush", "#FF7184");
+                SigHeadlineText.Text = v.Headline;
                 SigBannerBorder.Background = MakeOpaqueBlend("#2E141C", "#2E141C");
                 SigBannerBorder.BorderBrush = TryBrush("DangerBrush", "#FF7184");
                 SigHeadlineText.Foreground = TryBrush("DangerBrush", "#FF7184");
-                InstallBtn.Content = Loc.T("⛔ Blocked (Invalid Signature)", "⛔ Заблокировано (ошибка подписи)");
+                AppIcons.SetButtonContent(InstallBtn, "IconBan", Loc.T("Blocked (Invalid Signature)", "Заблокировано (ошибка подписи)"), 13.5, 7);
                 InstallBtn.IsEnabled = false;
                 StatusFooterText.Text = Loc.T("Corrupted or forged plugins cannot be installed.", "Повреждённые или подделанные плагины заблокированы.");
                 break;
@@ -141,18 +150,27 @@ public partial class PluginInstallWindow : Window
     private static string BuildPayloadSummary(MtpPluginPackage pkg)
     {
         var p = pkg.Payload;
+        if (p?.CustomTweaks == null || p.Mods == null || p.CustomProfiles == null || p.MiniApps == null || p.EnableTweakIds == null)
+            return Loc.T("Invalid plugin contents.", "Некорректное содержимое плагина.");
         var sb = new StringBuilder();
+        var audit = PluginSystemService.AuditPackageSecurity(pkg);
+        sb.AppendLine(Loc.T(
+            $"Security Pre-Check [{audit.OverallBadge}] · Registry: {audit.RegistrySummary} · Scripts: {audit.ScriptSummary}",
+            $"Проверка безопасности [{audit.OverallBadge}] · Реестр: {audit.RegistrySummary} · Скрипты: {audit.ScriptSummary}"));
+        foreach (var item in audit.ChecklistItems)
+            sb.AppendLine($"  {item}");
+        sb.AppendLine();
         sb.AppendLine(Loc.T(
             $"• Tweaks: {p.CustomTweaks.Count}   • Mods: {p.Mods.Count}   • Profiles: {p.CustomProfiles.Count}   • Mini-Apps: {p.MiniApps.Count}",
             $"• Твики: {p.CustomTweaks.Count}   • Моды: {p.Mods.Count}   • Профили: {p.CustomProfiles.Count}   • Мини-программы: {p.MiniApps.Count}"));
 
-        foreach (var tw in p.CustomTweaks.Take(5))
+        foreach (var tw in p.CustomTweaks.Where(x => x != null).Take(5))
             sb.AppendLine($"  + [Tweak] {tw.Name}");
-        foreach (var mod in p.Mods.Take(5))
+        foreach (var mod in p.Mods.Where(x => x != null).Take(5))
             sb.AppendLine($"  + [Mod:{mod.Kind}] {mod.Name} v{mod.Version}");
-        foreach (var prof in p.CustomProfiles.Take(3))
-            sb.AppendLine($"  + [Profile] {prof.Name} ({prof.TweakIds.Count})");
-        foreach (var app in p.MiniApps.Take(3))
+        foreach (var prof in p.CustomProfiles.Where(x => x != null).Take(3))
+            sb.AppendLine($"  + [Profile] {prof.Name} ({prof.TweakIds?.Count ?? 0})");
+        foreach (var app in p.MiniApps.Where(x => x != null).Take(3))
             sb.AppendLine($"  + [App] {app.Name}");
 
         if (p.EnableTweakIds.Count > 0)
@@ -166,6 +184,9 @@ public partial class PluginInstallWindow : Window
 
         return sb.ToString().TrimEnd();
     }
+
+    private Geometry? TryGeometry(string key) =>
+        Application.Current?.TryFindResource(key) as Geometry;
 
     private Brush TryBrush(string key, string fallbackHex)
     {
@@ -208,11 +229,21 @@ public partial class PluginInstallWindow : Window
         InstallBtn.IsEnabled = false;
         try
         {
-            var res = PluginSystemService.InstallPackage(_state.MemoryPath, _verification.Package, allowThirdParty: true);
+            bool systemChanges = PluginSystemService.RequestsSystemChanges(_verification.Package);
+            if (systemChanges && MessageBox.Show(this,
+                Loc.T("This plugin requests these changes:\n\n", "Плагин запрашивает следующие изменения:\n\n") + BuildPayloadSummary(_verification.Package),
+                Loc.T("Confirm system changes", "Подтверждение изменений системы"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                InstallBtn.IsEnabled = true;
+                return;
+            }
+            CancelBtn.IsEnabled = false;
+            var res = await Task.Run(() => PluginSystemService.InstallPackage(_state.MemoryPath, _verification.Package,
+                allowThirdParty: true, allowSystemChanges: systemChanges));
             InstallResult = res;
+            if (res.DataInstalled) await _state.ReloadAsync(Owner ?? Application.Current?.MainWindow);
             if (res.Ok)
             {
-                await _state.ReloadAsync(Owner ?? Application.Current?.MainWindow);
                 MessageBox.Show(res.Message, Loc.T("Plugin Installed", "Плагин установлен"), MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
                 Close();
@@ -228,5 +259,6 @@ public partial class PluginInstallWindow : Window
             InstallBtn.IsEnabled = true;
             MessageBox.Show(ex.Message, Loc.T("Install Error", "Ошибка"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally { CancelBtn.IsEnabled = true; }
     }
 }

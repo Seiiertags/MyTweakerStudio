@@ -1,0 +1,39 @@
+<UserControl x:Class="WinTweakStudio.Views.Workshop.WorkshopAccountTab"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{DynamicResource UiFont}"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+<Border Background="{DynamicResource BgSurfaceBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="{DynamicResource GlobalCornerRadius}" Padding="20">
+    <StackPanel>
+        <TextBlock Text="Локальные учётные записи" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+        <TextBlock Text="Пока сервер VPS не подключён, ваши никнейм, био и авторство твиков/модов сохраняются локально в файле памяти memory.mts." FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,16"/>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                <TextBlock Text="Никнейм" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="AccNameBox" MinHeight="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                <TextBlock Text="Пароль / PIN (локально)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <PasswordBox x:Name="AccPassBox" Height="38" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Margin="0,0,10,0">
+                <TextBlock Text="О себе / подпись автора" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                <TextBox x:Name="AccBioBox" MinHeight="38" TextWrapping="Wrap" Padding="10,7" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+            </StackPanel>
+            <Button Grid.Column="3" VerticalAlignment="Bottom" Style="{StaticResource PrimaryBtn}" Content="Создать / Войти" Click="OnCreateOrLoginAccount"/>
+        </Grid>
+
+        <TextBlock Text="Созданные локальные профили" FontSize="14" FontWeight="Bold" Margin="0,0,0,10"/>
+        <WrapPanel x:Name="AccountsListPanel"/>
+    </StackPanel>
+</Border>
+</UserControl>

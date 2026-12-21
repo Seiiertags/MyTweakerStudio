@@ -23,10 +23,14 @@ public sealed class ThemeManagerTests
     }
 
     [Fact]
-    public void Presets_ContainsSixThemes_IncludingObsidianVioletAndFrostLight()
+    public void Presets_ContainsTenThemes_IncludingObsidianVioletNewYearAndFrostLight()
     {
-        Assert.Equal(6, ThemeManager.Presets.Count);
+        Assert.Equal(10, ThemeManager.Presets.Count);
         Assert.Contains(ThemeManager.Presets, p => p.Id == "obsidian-violet" && !p.IsLight);
+        Assert.Contains(ThemeManager.Presets, p => p.Id == "slate-dark" && !p.IsLight);
+        Assert.Contains(ThemeManager.Presets, p => p.Id == "nord" && !p.IsLight);
+        Assert.Contains(ThemeManager.Presets, p => p.Id == "paper" && p.IsLight);
+        Assert.Contains(ThemeManager.Presets, p => p.Id == "new-year" && !p.IsLight);
         Assert.Contains(ThemeManager.Presets, p => p.Id == "frost-light" && p.IsLight);
     }
 
@@ -136,5 +140,46 @@ public sealed class ThemeManagerTests
 
         var panelBrush = Assert.IsType<SolidColorBrush>(res["PanelBrush"]);
         Assert.Equal((byte)255, panelBrush.Color.A);
+    }
+
+    [Theory]
+    [InlineData("#a58bff", true, "#A58BFF")]
+    [InlineData("#0f8", true, "#00FF88")]
+    [InlineData("#ff112233", true, "#112233")]
+    [InlineData("#ZZZZZZ", false, "")]
+    [InlineData("#00FF0000", false, "")]
+    [InlineData("", false, "")]
+    [InlineData("12345", false, "")]
+    public void TryNormalizeHexColor_ValidatesAndNormalizesSupportedFormats(string input, bool expectedOk, string expectedHex)
+    {
+        bool ok = ThemeManager.TryNormalizeHexColor(input, out string normalized);
+
+        Assert.Equal(expectedOk, ok);
+        Assert.Equal(expectedHex, normalized);
+    }
+
+    [Fact]
+    public void GetOverridingAppMods_DetectsRadiusAndSettingsValues_IgnoresDisabledAndWindowsMods()
+    {
+        var mods = new[]
+        {
+            new WorkshopMod { Id = "off-app", Kind = "app_mod", Enabled = false, CornerRadiusOverride = 4 },
+            new WorkshopMod { Id = "win-mod", Kind = "windows_mod", Enabled = true, AccentOverride = "#112233" },
+            new WorkshopMod { Id = "radius-only", Kind = "app_mod", Enabled = true, CornerRadiusOverride = 4 },
+            new WorkshopMod
+            {
+                Id = "bg-override",
+                Kind = "app_mod",
+                Enabled = true,
+                SettingsValues = new Dictionary<string, string> { ["bg_hex"] = "#101018" }
+            }
+        };
+
+        var overriding = ThemeManager.GetOverridingAppMods(mods);
+
+        Assert.Equal(new[] { "radius-only", "bg-override" }, overriding.Select(m => m.Id).ToArray());
+        Assert.True(ThemeManager.HasVisualOverride(mods[2]));
+        Assert.True(ThemeManager.HasVisualOverride(mods[3]));
+        Assert.False(ThemeManager.HasVisualOverride(new WorkshopMod { Id = "plain", Kind = "app_mod", Enabled = true }));
     }
 }

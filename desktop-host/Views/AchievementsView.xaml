@@ -1,0 +1,80 @@
+<UserControl x:Class="WinTweakStudio.Views.AchievementsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource TextPrimaryBrush}"
+             FontFamily="{DynamicResource UiFont}"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
+    <ScrollViewer Padding="0,0,8,0">
+        <StackPanel>
+            <!-- HEADER -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock x:Name="TitleText" Text="Достижения" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock x:Name="SubTitleText"
+                               Text="Открывай редкие, эпические, мифические, легендарные и секретные награды."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               Margin="0,3,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource SmallCornerRadius}" Padding="14,8" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource VecIcon}" Data="{StaticResource IconTrophy}" Width="16" Height="16" Stroke="{DynamicResource AccentTextBrush}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="SummaryCountText" Text="0 / 10" FontSize="14" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- PROGRESS & LOCAL SYNC NOTICE -->
+            <Border Style="{StaticResource AppCard}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock x:Name="ProgressLabel" Text="Прогресс коллекции" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock x:Name="ProgressPctText" DockPanel.Dock="Right" HorizontalAlignment="Right" Text="0%" FontSize="12" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="{DynamicResource AccentTextBrush}"/>
+                    </DockPanel>
+                    <ProgressBar x:Name="CollectionBar" Height="7" Minimum="0" Maximum="100" Value="0" Background="{DynamicResource BgElevatedBrush}" Foreground="{DynamicResource AccentBrush}" BorderThickness="0" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="SyncHintText"
+                               Text="Сохраняется локально (%LOCALAPPDATA%\MyTweakerStudio\achievements.json) — не удаляется после обновлений и готово к переносу в ваш будущий аккаунт."
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- RARITY FILTERS -->
+            <WrapPanel x:Name="FilterPanel" Margin="0,0,0,14"/>
+
+            <!-- ACHIEVEMENTS GRID -->
+            <UniformGrid x:Name="CardsGrid" Columns="2" Margin="0,0,0,18"/>
+
+            <!-- HINT FOR SEPARATE ARG .MTP PLUGIN -->
+            <Border x:Name="ArgHintCard"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="#4434D399"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource GlobalCornerRadius}"
+                    Padding="16,14"
+                    Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#2234D399" BorderBrush="#6634D399" BorderThickness="1" CornerRadius="6" Padding="8,2.5" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text=".MTP" FontSize="9.5" FontWeight="Bold" FontFamily="{DynamicResource MonoFont}" Foreground="#34D399"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ArgHintTitle" Text="Секретные достижения" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock x:Name="ArgHintDesc"
+                                   Text="Скачайте последний .mtp плагин (Протокол 3301), чтобы открыть отдельную вкладку с вопросами, загадками и секретными достижениями."
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

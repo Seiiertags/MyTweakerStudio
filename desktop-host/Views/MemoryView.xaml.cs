@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using WinTweakStudio.Controls;
 using WinTweakStudio.Services;
 
 namespace WinTweakStudio.Views;
@@ -12,14 +13,15 @@ public partial class MemoryView : UserControl
     {
         InitializeComponent();
         _state = state;
-        _state.StateUpdated += Render;
+        _state.StateUpdated += () => Render(animate: false);
         _state.RamUpdated += ram =>
         {
+            if (!IsLoaded) return;
             if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => UpdateRam(ram.TotalRamMb, ram.AvailableRamMb, ram.MemoryLoadPercent, ram.TotalPagefileMb, ram.AvailablePagefileMb)); return; }
             UpdateRam(ram.TotalRamMb, ram.AvailableRamMb, ram.MemoryLoadPercent, ram.TotalPagefileMb, ram.AvailablePagefileMb);
         };
-        Loaded += (_, _) => Render();
-        Loc.LanguageChanged += Render;
+        Loaded += (_, _) => Render(animate: true);
+        Loc.LanguageChanged += () => Render(animate: false);
     }
 
     private void UpdateRam(ulong totalRamMb, ulong availRamMb, uint pct, ulong totalPfMb, ulong availPfMb)
@@ -31,17 +33,19 @@ public partial class MemoryView : UserControl
         PagefileStatsText.Text = $"Виртуальная память / Pagefile: свободно {availPfMb / 1024.0:F1} из {totalPfMb / 1024.0:F1} ГБ";
     }
 
-    private void Render()
+    private void Render(bool animate = true)
     {
-        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(Render); return; }
+        if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => Render(animate)); return; }
+        if (!IsLoaded) return;
         var p = _state.Payload;
         var sys = p.System;
         var mem = p.Memory;
 
         MemoryPathText.Text = $"{(Loc.IsEnglish ? "Memory file:" : "Файл памяти:")} {p.MemoryFilePath}";
         TitleText.Text = Loc.T("mem_title");
-        RevertAllBtn.Content = Loc.T("mem_revert_all");
-        CreateRecoveryBtn.Content = Loc.T("mem_export_recovery");
+        AppIcons.SetButtonContent(RevertAllBtn, "IconRevert", Loc.T("mem_revert_all"), 13.5, 7);
+        AppIcons.SetButtonContent(CreateRecoveryBtn, "IconShield", Loc.T("mem_export_recovery"), 13.5, 7);
+        AppIcons.SetButtonContent(OptimizeRamBtn, "IconClean", Loc.T("mem_optimize_ram"), 14, 7);
         UpdateRam(sys.TotalRamMb, sys.AvailableRamMb, sys.MemoryLoadPercent, sys.TotalPagefileMb, sys.AvailablePagefileMb);
 
         BaselinesCount.Text = mem.Baselines.Count.ToString();
@@ -56,6 +60,7 @@ public partial class MemoryView : UserControl
         }
         else
         {
+            int bIdx = 0;
             foreach (var rec in mem.Baselines.Values.OrderByDescending(x => x.CapturedUnix))
             {
                 var dt = DateTimeOffset.FromUnixTimeSeconds((long)rec.CapturedUnix).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
@@ -72,11 +77,11 @@ public partial class MemoryView : UserControl
                 var dp = new DockPanel();
                 var btn = new Button
                 {
-                    Content = "↺ Вернуть оригинал",
                     Style = (Style)FindResource("GhostBtn"),
                     Padding = new Thickness(11, 6, 11, 6),
                     FontSize = 11
                 };
+                AppIcons.SetButtonContent(btn, "IconRevert", Loc.T("mem_revert_one"), 12, 6);
                 DockPanel.SetDock(btn, Dock.Right);
                 btn.Click += async (_, _) =>
                 {
@@ -93,6 +98,8 @@ public partial class MemoryView : UserControl
                 dp.Children.Add(btn);
                 dp.Children.Add(info);
                 row.Child = dp;
+                if (animate && bIdx < 16) Anim.FadeSlideIn(row, 8, Math.Min(bIdx * 16, 140));
+                bIdx++;
                 BaselinesPanel.Children.Add(row);
             }
         }
@@ -118,15 +125,8 @@ public partial class MemoryView : UserControl
                 row.SetResourceReference(Border.CornerRadiusProperty, "SmallCornerRadius");
 
                 var sp = new StackPanel { Orientation = Orientation.Horizontal };
-                var glyph = new TextBlock
-                {
-                    Text = h.Ok ? "✓" : "!",
-                    FontWeight = FontWeights.Bold,
-                    FontSize = 13,
-                    Width = 22,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                glyph.SetResourceReference(TextBlock.ForegroundProperty, h.Ok ? "SuccessBrush" : "DangerBrush");
+                var glyph = AppIcons.Create(h.Ok ? "IconCheck" : "IconWarning", 13.5, h.Ok ? "SuccessBrush" : "DangerBrush", 1.8);
+                glyph.Margin = new Thickness(0, 0, 10, 0);
 
                 var copy = new StackPanel();
                 copy.Children.Add(new TextBlock { Text = h.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold });

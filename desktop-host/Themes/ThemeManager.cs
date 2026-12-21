@@ -23,15 +23,23 @@ public static class ThemeManager
 {
     public static readonly IReadOnlyList<ThemePreset> Presets =
     [
-        new("obsidian-violet", "Obsidian Violet", false, "#0D1017", "#121621", "#171C2A", "#1B2131", "#2D364D", "#F3F5FB", "#94A0B8", "#A58BFF"),
-        new("cyber-cyan", "Cyber Cyan", false, "#07111A", "#0B1926", "#102334", "#142B40", "#224666", "#ECF7FF", "#87ACC9", "#38BDF8"),
-        new("emerald-matrix", "Emerald Matrix", false, "#07130E", "#0B1C15", "#10271E", "#143025", "#234F3E", "#ECFEF5", "#86B8A3", "#34D399"),
-        new("crimson-pro", "Crimson Core", false, "#160A0F", "#1F0E15", "#29131C", "#321823", "#52283A", "#FFF1F3", "#C295A3", "#FB7185"),
-        new("amber-gold", "Amber Carbon", false, "#141109", "#1C170C", "#241E11", "#2C2415", "#4D3E23", "#FEF9EE", "#BAA989", "#FBBF24"),
-        new("frost-light", "Frost Light", true, "#EEF2F8", "#E3E9F3", "#FFFFFF", "#FFFFFF", "#CBD5E1", "#0F172A", "#475569", "#6D5DF6"),
+        // Flagship default — Obsidian refined with Ритм.exe calm surfaces & contrast hierarchy
+        new("obsidian-violet", "Obsidian", false, "#0B0E14", "#0F131C", "#141925", "#171D2B", "#242C3E", "#F1F5F9", "#909DB3", "#8B7CFF"),
+        // Ритм.exe themes
+        new("slate-dark", "Slate Dark", false, "#0B0F16", "#101620", "#131A26", "#192232", "#232C3D", "#F1F5F9", "#94A3B8", "#3B82F6"),
+        new("nord", "Nord", false, "#242933", "#2B313E", "#2E3440", "#353C4A", "#3E4756", "#ECEFF4", "#9AA5B8", "#88C0D0"),
+        new("paper", "Paper", true, "#F5EFE4", "#FBF7EF", "#FFFCF6", "#F8F2E6", "#E3D7C3", "#2C241B", "#7C6B58", "#B45309"),
+        new("frost-light", "Light", true, "#F4F6FA", "#FFFFFF", "#FFFFFF", "#F8FAFC", "#E2E8F0", "#0F172A", "#64748B", "#2563EB"),
+        // Extended accents
+        new("cyber-cyan", "Cyber Cyan", false, "#07111A", "#0B1723", "#0F2030", "#13293D", "#1F3E5B", "#ECF7FF", "#87ACC9", "#38BDF8"),
+        new("emerald-matrix", "Emerald", false, "#07130E", "#0B1B14", "#10241C", "#142E23", "#214838", "#ECFEF5", "#86B8A3", "#34D399"),
+        new("crimson-pro", "Crimson", false, "#14090D", "#1C0D13", "#25111A", "#2E1620", "#4A2435", "#FFF1F3", "#C295A3", "#FB7185"),
+        new("amber-gold", "Amber", false, "#120F08", "#19150B", "#221C0F", "#2A2213", "#473920", "#FEF9EE", "#BAA989", "#FBBF24"),
+        new("new-year", "New Year", false, "#0C1724", "#101F30", "#132539", "#193049", "#223B56", "#F4F8FC", "#93B0CB", "#EF4444"),
     ];
 
     public static double AnimationMultiplier { get; private set; } = 1.0;
+    public static string ActiveThemeId { get; private set; } = "obsidian-violet";
     public static event Action? ThemeApplied;
 
     private static string? _lastSignature;
@@ -39,8 +47,40 @@ public static class ThemeManager
 
     public static (string HeroTitle, string HeroBadge) ActiveHudOverrides { get; private set; } = ("", "");
 
+    private static FontFamily? _uiFont;
+    private static FontFamily? _monoFont;
+
+    public static FontFamily ResolveUiFont()
+    {
+        if (_uiFont != null) return _uiFont;
+        try
+        {
+            _uiFont = new FontFamily(new Uri("pack://application:,,,/MyTweakerStudio;component/Assets/Fonts/"), "./#Manrope, Segoe UI Variable Text, Segoe UI");
+        }
+        catch
+        {
+            _uiFont = new FontFamily("Segoe UI Variable Text, Segoe UI, sans-serif");
+        }
+        return _uiFont;
+    }
+
+    public static FontFamily ResolveMonoFont()
+    {
+        if (_monoFont != null) return _monoFont;
+        try
+        {
+            _monoFont = new FontFamily(new Uri("pack://application:,,,/MyTweakerStudio;component/Assets/Fonts/"), "./#JetBrains Mono, Cascadia Mono, Consolas");
+        }
+        catch
+        {
+            _monoFont = new FontFamily("Cascadia Mono, Consolas, monospace");
+        }
+        return _monoFont;
+    }
+
     public static void Apply(AppCustomization baseCfg, Window? window = null, IEnumerable<WorkshopMod>? mods = null, bool force = false)
     {
+        WinTweakStudio.Services.Anim.EnsureInitialized();
         var activeAppMods = mods?.Where(m => m.Enabled && m.Kind == "app_mod").ToList() ?? [];
 
         string themeId = baseCfg.ThemeId;
@@ -93,7 +133,9 @@ public static class ThemeManager
                 sv.GetValueOrDefault("muted_hex", preset.MutedHex),
                 string.IsNullOrWhiteSpace(accentHex) ? preset.DefaultAccentHex : accentHex);
         }
+
         var accent = ParseColor(accentHex, ParseColor(preset.DefaultAccentHex, Colors.MediumPurple));
+        accent = Color.FromRgb(accent.R, accent.G, accent.B);
         var bg = ParseColor(preset.BgHex, Colors.Black);
         var side = ParseColor(preset.SideHex, Colors.Black);
         var panel = ParseColor(preset.PanelHex, Colors.Black);
@@ -101,25 +143,71 @@ public static class ThemeManager
         var border = ParseColor(preset.BorderHex, Colors.Gray);
         var text = ParseColor(preset.TextHex, Colors.White);
         var muted = ParseColor(preset.MutedHex, Colors.LightGray);
+        var secondary = Blend(text, muted, 0.35, 255);
+        var elevated = Blend(card, preset.IsLight ? Color.FromRgb(226, 232, 240) : Colors.White, preset.IsLight ? 0.35 : 0.06, 255);
+        var inputBg = preset.IsLight ? Blend(bg, Colors.White, 0.5, 255) : Blend(bg, Colors.Black, 0.14, 255);
+        var inputFocusBg = preset.IsLight ? Colors.White : Blend(bg, panel, 0.65, 255);
+        var borderStrong = Blend(border, text, preset.IsLight ? 0.14 : 0.18, 255);
 
         byte cardAlpha = (byte)Math.Clamp((int)(baseCfg.CardOpacity / 100.0 * 255), 140, 255);
-        byte bgAlpha = baseCfg.Backdrop == "solid" ? (byte)255 : (byte)(preset.IsLight ? 236 : 226);
-        byte sideAlpha = baseCfg.Backdrop == "solid" ? (byte)255 : (byte)(preset.IsLight ? 242 : 234);
+        byte bgAlpha = baseCfg.Backdrop == "solid" ? (byte)255 : (byte)(preset.IsLight ? 240 : 232);
+        byte sideAlpha = baseCfg.Backdrop == "solid" ? (byte)255 : (byte)(preset.IsLight ? 212 : 210);
+        byte headerAlpha = baseCfg.Backdrop == "solid" ? (byte)255 : (byte)(preset.IsLight ? 218 : 214);
 
         var res = Application.Current.Resources;
+
+        // Fonts (Manrope + JetBrains Mono)
+        res["UiFont"] = ResolveUiFont();
+        res["MonoFont"] = ResolveMonoFont();
+
+        // Core legacy brushes (preserved for full backward compatibility)
         res["BgBrush"] = Freeze(Color.FromArgb(bgAlpha, bg.R, bg.G, bg.B));
+        res["OpaqueBgBrush"] = Freeze(Color.FromArgb(255, bg.R, bg.G, bg.B));
         res["SideBrush"] = Freeze(Color.FromArgb(sideAlpha, side.R, side.G, side.B));
         res["PanelBrush"] = Freeze(Color.FromArgb(cardAlpha, panel.R, panel.G, panel.B));
         res["CardBrush"] = Freeze(Color.FromArgb(cardAlpha, card.R, card.G, card.B));
-        res["CardHoverBrush"] = Freeze(Blend(card, accent, preset.IsLight ? 0.09 : 0.16, cardAlpha));
+        res["OpaqueCardBrush"] = Freeze(Color.FromArgb(255, card.R, card.G, card.B));
+        res["CardHoverBrush"] = Freeze(Blend(card, accent, preset.IsLight ? 0.06 : 0.09, cardAlpha));
         res["BorderBrushKey"] = Freeze(border);
         res["TextBrush"] = Freeze(text);
         res["MutedBrush"] = Freeze(muted);
 
-        res["AccentBrush"] = Freeze(accent);
-        res["AccentSoftBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)32 : (byte)44, accent.R, accent.G, accent.B));
-        res["AccentBorderBrush"] = Freeze(Color.FromArgb(165, accent.R, accent.G, accent.B));
+        // Ритм.exe semantic design tokens
+        res["BgAppBrush"] = Freeze(Color.FromArgb(bgAlpha, bg.R, bg.G, bg.B));
+        res["BgSidebarBrush"] = Freeze(Color.FromArgb(sideAlpha, side.R, side.G, side.B));
+        res["BgHeaderBrush"] = Freeze(Color.FromArgb(headerAlpha, bg.R, bg.G, bg.B));
+        res["BgSurfaceBrush"] = Freeze(Color.FromArgb(cardAlpha, panel.R, panel.G, panel.B));
+        res["BgSurfaceHoverBrush"] = Freeze(Blend(panel, text, preset.IsLight ? 0.03 : 0.04, cardAlpha));
+        res["BgElevatedBrush"] = Freeze(Color.FromArgb(cardAlpha, elevated.R, elevated.G, elevated.B));
+        res["BgInputBrush"] = Freeze(inputBg);
+        res["BgInputFocusBrush"] = Freeze(inputFocusBg);
+        res["BorderSubtleBrush"] = Freeze(border);
+        res["BorderStrongBrush"] = Freeze(borderStrong);
+        res["TextPrimaryBrush"] = Freeze(text);
+        res["TextSecondaryBrush"] = Freeze(secondary);
+        res["TextMutedBrush"] = Freeze(muted);
 
+        // Accent roles
+        var accentHover = preset.IsLight
+            ? Blend(accent, Colors.Black, 0.12, 255)
+            : Blend(accent, Colors.White, 0.16, 255);
+        var accentText = preset.IsLight
+            ? Blend(accent, Colors.Black, 0.16, 255)
+            : Blend(accent, Colors.White, 0.22, 255);
+
+        res["AccentBrush"] = Freeze(accent);
+        res["AccentHoverBrush"] = Freeze(accentHover);
+        res["AccentTextBrush"] = Freeze(accentText);
+        res["AccentSoftBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)26 : (byte)38, accent.R, accent.G, accent.B));
+        res["AccentBorderBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)130 : (byte)145, accent.R, accent.G, accent.B));
+
+        double accentLum = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
+        res["PrimaryBtnFgBrush"] = Freeze(accentLum > 0.64 ? Color.FromRgb(18, 22, 32) : Colors.White);
+        res["BtnBgBrush"] = Freeze(Blend(panel, elevated, preset.IsLight ? 0.25 : 0.35, cardAlpha));
+        res["BtnHoverBrush"] = Freeze(Blend(card, accent, preset.IsLight ? 0.08 : 0.14, cardAlpha));
+        res["BtnBorderBrush"] = Freeze(border);
+
+        // Subtle glass border gradient (calm Ритм.exe finish)
         var glassBorder = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
@@ -127,33 +215,33 @@ public static class ThemeManager
         };
         if (preset.IsLight)
         {
-            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(95, accent.R, accent.G, accent.B), 0.0));
-            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(180, border.R, border.G, border.B), 1.0));
+            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(110, accent.R, accent.G, accent.B), 0.0));
+            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(200, border.R, border.G, border.B), 1.0));
         }
         else
         {
-            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(52, 255, 255, 255), 0.0));
-            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(20, 255, 255, 255), 0.45));
-            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(95, border.R, border.G, border.B), 1.0));
+            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(32, 255, 255, 255), 0.0));
+            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(10, 255, 255, 255), 0.45));
+            glassBorder.GradientStops.Add(new GradientStop(Color.FromArgb(140, border.R, border.G, border.B), 1.0));
         }
         glassBorder.Freeze();
         res["GlassBorderBrush"] = glassBorder;
 
-        var green = preset.IsLight ? ParseColor("#059669", Colors.Green) : ParseColor("#5CDAA9", Colors.LightGreen);
-        var amber = preset.IsLight ? ParseColor("#D97706", Colors.Orange) : ParseColor("#F7C065", Colors.Gold);
-        var red = preset.IsLight ? ParseColor("#E11D48", Colors.Red) : ParseColor("#FF7184", Colors.Salmon);
+        var green = preset.IsLight ? ParseColor("#059669", Colors.Green) : ParseColor("#34D399", Colors.LightGreen);
+        var amber = preset.IsLight ? ParseColor("#D97706", Colors.Orange) : ParseColor("#FBBF24", Colors.Gold);
+        var red = preset.IsLight ? ParseColor("#DC2626", Colors.Red) : ParseColor("#F87171", Colors.Salmon);
 
         res["SuccessBrush"] = Freeze(green);
-        res["SuccessSoftBrush"] = Freeze(Color.FromArgb(34, green.R, green.G, green.B));
+        res["SuccessSoftBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)26 : (byte)36, green.R, green.G, green.B));
         res["WarningBrush"] = Freeze(amber);
-        res["WarningSoftBrush"] = Freeze(Color.FromArgb(34, amber.R, amber.G, amber.B));
+        res["WarningSoftBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)26 : (byte)36, amber.R, amber.G, amber.B));
         res["DangerBrush"] = Freeze(red);
-        res["DangerSoftBrush"] = Freeze(Color.FromArgb(34, red.R, red.G, red.B));
+        res["DangerSoftBrush"] = Freeze(Color.FromArgb(preset.IsLight ? (byte)24 : (byte)36, red.R, red.G, red.B));
 
         int r = Math.Clamp(radius, 0, 20);
         res["GlobalCornerRadius"] = new CornerRadius(r);
         res["SmallCornerRadius"] = new CornerRadius(Math.Max(4, r - 4));
-        res["CardPadding"] = baseCfg.Density == "compact" ? new Thickness(12, 10, 12, 10) : new Thickness(16, 14, 16, 14);
+        res["CardPadding"] = baseCfg.Density == "compact" ? new Thickness(14, 11, 14, 11) : new Thickness(18, 15, 18, 15);
         res["CardMargin"] = baseCfg.Density == "compact" ? new Thickness(0, 0, 8, 8) : new Thickness(0, 0, 12, 12);
 
         AnimationMultiplier = animSpeed switch
@@ -162,8 +250,8 @@ public static class ThemeManager
             "fast" => 0.45,
             _ => 1.0
         };
-        res["AnimDuration"] = new Duration(TimeSpan.FromMilliseconds(240 * AnimationMultiplier));
-        res["AnimDurationFast"] = new Duration(TimeSpan.FromMilliseconds(140 * AnimationMultiplier));
+        res["AnimDuration"] = new Duration(TimeSpan.FromMilliseconds(220 * AnimationMultiplier));
+        res["AnimDurationFast"] = new Duration(TimeSpan.FromMilliseconds(130 * AnimationMultiplier));
 
         if (window != null)
         {
@@ -173,8 +261,14 @@ public static class ThemeManager
                 _lastDwmSig = dwmSig;
                 ApplyWindowBackdrop(window, baseCfg.Backdrop, !preset.IsLight, bg, accent);
             }
+            WinTweakStudio.Services.AppIconRenderer.ApplyToWindow(window, preset, accent);
+        }
+        else
+        {
+            WinTweakStudio.Services.AppIconRenderer.RefreshCachedUiIcon(preset, accent);
         }
 
+        ActiveThemeId = preset.Id;
         ThemeApplied?.Invoke();
     }
 
@@ -214,6 +308,52 @@ public static class ThemeManager
             };
             DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, ref type, sizeof(int));
         }
+    }
+
+    public static IReadOnlyList<WorkshopMod> GetOverridingAppMods(IEnumerable<WorkshopMod>? mods) =>
+        mods?.Where(m => m.Enabled && m.Kind == "app_mod" && HasVisualOverride(m)).ToList()
+        ?? [];
+
+    public static bool HasVisualOverride(WorkshopMod m) =>
+        !string.IsNullOrWhiteSpace(m.ThemeOverride) ||
+        !string.IsNullOrWhiteSpace(m.AccentOverride) ||
+        m.CornerRadiusOverride.HasValue ||
+        !string.IsNullOrWhiteSpace(m.AnimationSpeedOverride) ||
+        !string.IsNullOrWhiteSpace(m.HeroTitleOverride) ||
+        !string.IsNullOrWhiteSpace(m.HeroBadgeOverride) ||
+        (m.SettingsValues != null && m.SettingsValues.ContainsKey("bg_hex"));
+
+    public static bool TryNormalizeHexColor(string? input, out string normalizedHex)
+    {
+        normalizedHex = string.Empty;
+        if (string.IsNullOrWhiteSpace(input)) return false;
+
+        var raw = input.Trim();
+        if (raw.StartsWith('#')) raw = raw[1..];
+        if (raw.Length == 0) return false;
+
+        foreach (char ch in raw)
+        {
+            if (!Uri.IsHexDigit(ch)) return false;
+        }
+
+        if (raw.Length == 3)
+        {
+            raw = new string([raw[0], raw[0], raw[1], raw[1], raw[2], raw[2]]);
+        }
+        else if (raw.Length == 8)
+        {
+            if (!raw[..2].Equals("FF", StringComparison.OrdinalIgnoreCase))
+                return false;
+            raw = raw[2..];
+        }
+        else if (raw.Length != 6)
+        {
+            return false;
+        }
+
+        normalizedHex = "#" + raw.ToUpperInvariant();
+        return true;
     }
 
     public static Color ParseColor(string? hex, Color fallback)

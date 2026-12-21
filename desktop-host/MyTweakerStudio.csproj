@@ -9,8 +9,8 @@
     <RootNamespace>WinTweakStudio</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.3.2</Version>
-    <InformationalVersion>1.3.2</InformationalVersion>
+    <Version>1.4.0</Version>
+    <InformationalVersion>1.4.0</InformationalVersion>
     <Product>MyTweakerStudio</Product>
     <Company>MyTweakerStudio</Company>
     <Copyright>© 2026 MyTweakerStudio</Copyright>
@@ -26,6 +26,15 @@
 
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Achievements\*.png" />
+    <EmbeddedResource Include="Assets\Arg\01_manifest.txt" LogicalName="arg_01_manifest.txt" />
+    <EmbeddedResource Include="Assets\Arg\02_echo.wav" LogicalName="arg_02_echo.wav" />
+    <EmbeddedResource Include="Assets\Arg\03_layers.mtp.note" LogicalName="arg_03_layers.mtp.note" />
+    <EmbeddedResource Include="Assets\Arg\04_checksum.txt" LogicalName="arg_04_checksum.txt" />
+    <EmbeddedResource Include="Assets\Arg\truth.html" LogicalName="arg_truth.html" />
+    <EmbeddedResource Include="Assets\Arg\dirty.html" LogicalName="arg_dirty.html" />
+    <EmbeddedResource Include="Assets\Arg\не читать\secret_key.txt" LogicalName="arg_dirty_key.txt" />
     <EmbeddedResource Include="Assets\mytweaker_notif_styler.dll"
                       Condition="Exists('Assets\mytweaker_notif_styler.dll')"
                       LogicalName="mytweaker_notif_styler.dll" />
